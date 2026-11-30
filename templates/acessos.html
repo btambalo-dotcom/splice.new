@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container-fluid py-3">
+  <div class="d-flex align-items-center mb-3">
+    <h4 class="mb-0 me-auto">🕒 Histórico de acessos e ações</h4>
+    <a href="{{ url_for('manage_users') }}" class="btn btn-sm btn-outline-secondary">← Usuários</a>
+  </div>
+
+  <form class="row g-2 mb-3" method="get">
+    <div class="col-auto">
+      <select name="user" class="form-select form-select-sm bg-dark text-light border-secondary">
+        <option value="">Todos os usuários</option>
+        {% for u in users %}<option value="{{ u }}" {{ 'selected' if u==fu }}>{{ u }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <select name="action" class="form-select form-select-sm bg-dark text-light border-secondary">
+        <option value="">Todas as ações</option>
+        {% for a in actions %}<option value="{{ a }}" {{ 'selected' if a==fa }}>{{ a }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-auto">
+      <input type="date" name="date" value="{{ fd }}" class="form-control form-control-sm bg-dark text-light border-secondary">
+    </div>
+    <div class="col-auto">
+      <button class="btn btn-sm btn-primary">Filtrar</button>
+      <a href="{{ url_for('audit_log_page') }}" class="btn btn-sm btn-outline-light">Limpar</a>
+    </div>
+  </form>
+
+  <div class="small text-muted mb-2">Mostrando os {{ rows|length }} registros mais recentes (máx. 500).</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-dark table-striped align-middle">
+      <thead><tr><th>Data/hora</th><th>Usuário</th><th>Ação</th><th>Alvo</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="text-nowrap">{{ r.created_at.strftime('%d/%m/%Y %H:%M:%S') if r.created_at else '' }}</td>
+          <td>{{ r.username or '—' }}</td>
+          <td>{{ r.action or '' }}</td>
+          <td class="small text-muted">{{ r.detail or '' }}</td>
+          <td class="small text-muted">{{ r.ip or '' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Nenhum registro ainda.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="small text-muted">Horário em UTC.</div>
+</div>
+{% endblock %}

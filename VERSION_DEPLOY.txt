@@ -1,3 +1,4 @@
+SPLICER v173 - historico de acessos e acoes (login + acoes importantes), so admin
 SPLICER v172 - POLONO driver aceita mais etiquetadoras TSPL (ORGBRO X1 etc.)
 SPLICER v171 - POLONO P31S: envio com confirmacao (corrige imagem embaralhada)
 SPLICER v170 - driver POLONO P31S (TSPL) na tela de etiqueta

@@ -1,7 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, flash, send_file, abort, session, make_response, jsonify, current_app
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
-from datetime import datetime, date
+from datetime import datetime, date, timedelta
 from sqlalchemy import text, case, or_, inspect, func
 from sqlalchemy.orm import deferred
 import os
@@ -742,6 +742,7 @@ class User(UserMixin, db.Model):
     # Montador: só lança caixas montadas e vê o próprio histórico (v122)
     is_montador = db.Column(db.Boolean, default=False, nullable=True)
     is_construcao = db.Column(db.Boolean, default=False, nullable=True)  # v162 — equipe de construção (marca cabo passado)
+    last_login = db.Column(db.DateTime, nullable=True)  # v173 — último acesso
     # v133: splicer com acesso de VISUALIZAÇÃO à Montagem (modo montagem no mapa + rota por proximidade)
     can_montagem = db.Column(db.Boolean, default=False, nullable=True)
 
@@ -1087,6 +1088,18 @@ class CableSegment(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class AuditLog(db.Model):
+    """v173 — histórico de acesso e ações (só admin vê). Tabela nova, não altera nada existente."""
+    __tablename__ = "audit_log"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, index=True, nullable=True)
+    username = db.Column(db.String(120), nullable=True)
+    action = db.Column(db.String(60), index=True, nullable=True)   # rótulo curto (ex.: "Entrou", "Lançou caixa")
+    detail = db.Column(db.String(300), nullable=True)              # alvo (mapa/registro)
+    ip = db.Column(db.String(60), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+
 class FiberFlag(db.Model):
     """v168 — caixa feita com fibra errada (só admin vê). Tabela nova: não altera record."""
     __tablename__ = "fiber_flag"
@@ -1405,6 +1418,7 @@ with app.app_context():
         _ensure_user_col("is_montador",         "BOOLEAN", "FALSE")  # v122
         _ensure_user_col("can_montagem",        "BOOLEAN", "FALSE")  # v133
         _ensure_user_col("is_construcao",       "BOOLEAN", "FALSE")  # v162
+        _ensure_user_col("last_login",         "TIMESTAMP", "NULL")  # v173
     except Exception:
         pass
 
@@ -1651,6 +1665,12 @@ def login():
                 flash("Usuário desativado. Contate o administrador.", "danger")
                 return render_template("login.html")
             login_user(user)
+            try:
+                user.last_login = datetime.utcnow()
+                db.session.commit()
+            except Exception:
+                db.session.rollback()
+            _audit("Entrou", user=user)
             flash("Login realizado com sucesso.", "success")
             next_page = request.args.get("next")
             return redirect(next_page or url_for("index"))
@@ -2586,6 +2606,73 @@ def admin_required(f):
             return redirect(url_for("index"))
         return f(*args, **kwargs)
     return wrapper
+
+# ───────────────────────── v173: histórico de acesso e ações (só admin) ─────────────────────────
+_AUDIT_LABELS = {
+    "/record/<int:rid>/delete": "Apagou caixa",
+    "/api/records/<int:record_id>/delete-from-map": "Apagou caixa",
+    "/maps/<int:map_id>/delete": "Apagou mapa",
+    "/api/records/<int:record_id>/update-from-map": "Editou caixa",
+    "/api/records/<int:record_id>/set-placed": "Lançou caixa",
+    "/api/records/<int:record_id>/unset-placed": "Desmarcou caixa",
+    "/api/maps/<int:map_id>/add-record": "Criou caixa",
+    "/record/<int:rid>/photos": "Enviou foto",
+    "/record/<int:record_id>/photos": "Enviou foto",
+    "/users": "Mudou usuários",
+    "/users/<int:uid>/delete": "Apagou usuário",
+    "/users/<int:uid>/toggle_active": "Ativou/desativou usuário",
+    "/users/<int:uid>/toggle_montagem": "Mudou usuário",
+    "/users/<int:uid>/construcao-acesso": "Mudou acesso construção",
+    "/api/maps/<int:map_id>/fiber-flags/add": "Marcou fibra errada",
+    "/api/fiber-flags/<int:fid>/resolve": "Resolveu fibra errada",
+    "/api/maps/<int:map_id>/bulk-info": "Atualizou fibras",
+    "/api/cables/<int:sid>/delete": "Apagou trecho de cabo",
+    "/api/maps/<int:map_id>/cables/status-bulk": "Marcou cabo passado",
+    "/api/maps/<int:map_id>/cables/add": "Criou trecho de cabo",
+    "/invoice/<int:iid>/delete": "Apagou invoice",
+    "/payroll/<int:pid>/delete": "Apagou payroll",
+    "/settings/company/<int:cid>/delete": "Apagou empresa",
+    "/settings/device/<int:did>/delete": "Apagou dispositivo",
+}
+
+def _audit(action, detail="", user=None):
+    """Grava uma linha no histórico. Nunca lança erro (não pode quebrar a requisição)."""
+    try:
+        u = user if user is not None else current_user
+        uid = getattr(u, "id", None)
+        uname = getattr(u, "username", None)
+        ip = (request.headers.get("X-Forwarded-For", "") or request.remote_addr or "").split(",")[0].strip()
+        db.session.add(AuditLog(user_id=uid, username=uname, action=action[:60],
+                                detail=(detail or "")[:300], ip=ip[:60]))
+        db.session.commit()
+    except Exception:
+        try: db.session.rollback()
+        except Exception: pass
+
+def _audit_detail(view_args):
+    if not view_args:
+        return ""
+    parts = []
+    for k in ("map_id", "record_id", "rid", "sid", "fid", "uid", "iid", "pid", "cid", "did"):
+        if k in view_args:
+            nome = {"map_id": "mapa", "record_id": "caixa", "rid": "caixa", "sid": "trecho",
+                    "fid": "flag", "uid": "usuário", "iid": "invoice", "pid": "payroll",
+                    "cid": "empresa", "did": "dispositivo"}[k]
+            parts.append(f"{nome} {view_args[k]}")
+    return ", ".join(parts)
+
+@app.after_request
+def _audit_after(response):
+    try:
+        if (request.method == "POST" and getattr(current_user, "is_authenticated", False)
+                and response.status_code < 400 and request.url_rule is not None):
+            label = _AUDIT_LABELS.get(request.url_rule.rule)
+            if label:
+                _audit(label, _audit_detail(request.view_args))
+    except Exception:
+        pass
+    return response
+
 
 def _safe_next(url):
     """Aceita só redirecionamento interno (ex.: /settings/company/5). Evita redirecionar para outro site."""
@@ -11772,6 +11859,31 @@ def api_fiber_flag_resolve(fid):
         f.resolved_by = getattr(current_user, "username", "") or ""
     db.session.commit()
     return jsonify({"ok": True, "flag": _fflag_json(f, Record.query.get(f.record_id))})
+
+
+@app.route("/acessos")
+@admin_required
+def audit_log_page():
+    """v173 — histórico de acesso e ações (só admin)."""
+    q = AuditLog.query
+    fu = (request.args.get("user") or "").strip()
+    fa = (request.args.get("action") or "").strip()
+    fd = (request.args.get("date") or "").strip()   # YYYY-MM-DD
+    if fu:
+        q = q.filter(AuditLog.username == fu)
+    if fa:
+        q = q.filter(AuditLog.action == fa)
+    if fd:
+        try:
+            d0 = datetime.strptime(fd, "%Y-%m-%d")
+            q = q.filter(AuditLog.created_at >= d0, AuditLog.created_at < d0 + timedelta(days=1))
+        except Exception:
+            pass
+    rows = q.order_by(AuditLog.created_at.desc()).limit(500).all()
+    users = [u[0] for u in db.session.query(AuditLog.username).distinct().all() if u[0]]
+    actions = [a[0] for a in db.session.query(AuditLog.action).distinct().all() if a[0]]
+    return render_template("acessos.html", rows=rows, users=sorted(users),
+                           actions=sorted(actions), fu=fu, fa=fa, fd=fd)
 
 
 @app.route("/api/maps/<int:map_id>/merge-duplicates", methods=["POST"])
