@@ -11880,6 +11880,17 @@ def audit_log_page():
         except Exception:
             pass
     rows = q.order_by(AuditLog.created_at.desc()).limit(500).all()
+    try:
+        from zoneinfo import ZoneInfo
+        _fl = ZoneInfo("America/New_York"); _utc = ZoneInfo("UTC")
+        for r in rows:
+            if r.created_at:
+                r.local_str = r.created_at.replace(tzinfo=_utc).astimezone(_fl).strftime("%d/%m/%Y %H:%M:%S")
+            else:
+                r.local_str = ""
+    except Exception:
+        for r in rows:
+            r.local_str = r.created_at.strftime("%d/%m/%Y %H:%M:%S") if r.created_at else ""
     users = [u[0] for u in db.session.query(AuditLog.username).distinct().all() if u[0]]
     actions = [a[0] for a in db.session.query(AuditLog.action).distinct().all() if a[0]]
     return render_template("acessos.html", rows=rows, users=sorted(users),

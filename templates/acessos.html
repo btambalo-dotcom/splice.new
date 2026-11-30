@@ -35,7 +35,7 @@
       <tbody>
         {% for r in rows %}
         <tr>
-          <td class="text-nowrap">{{ r.created_at.strftime('%d/%m/%Y %H:%M:%S') if r.created_at else '' }}</td>
+          <td class="text-nowrap">{{ r.local_str }}</td>
           <td>{{ r.username or '—' }}</td>
           <td>{{ r.action or '' }}</td>
           <td class="small text-muted">{{ r.detail or '' }}</td>
@@ -47,6 +47,6 @@
       </tbody>
     </table>
   </div>
-  <div class="small text-muted">Horário em UTC.</div>
+  <div class="small text-muted">Horário da Flórida (EST/EDT).</div>
 </div>
 {% endblock %}
