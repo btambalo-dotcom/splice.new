@@ -44,12 +44,30 @@
     return { best, notif, nsvc: svcs.length };
   }
 
+  async function _reportBle() {
+    const out = { name: device && device.name || '', services: [] };
+    let svcs = [];
+    try { svcs = await server.getPrimaryServices(); } catch (e) { out.err = String(e); }
+    for (const s of svcs) {
+      const so = { uuid: s.uuid, chars: [] };
+      let cs; try { cs = await s.getCharacteristics(); } catch (e) { so.err = String(e); cs = []; }
+      for (const c of cs) {
+        const p = c.properties;
+        so.chars.push({ uuid: c.uuid, w: !!p.write, wnr: !!p.writeWithoutResponse, n: !!p.notify, ind: !!p.indicate, r: !!p.read });
+      }
+      out.services.push(so);
+    }
+    try { await fetch('/api/debug/ble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(out) }); } catch (e) {}
+    return out;
+  }
+
   async function connect(all) {
     if (connected()) return;
     const opts = { acceptAllDevices: true, optionalServices: SVC };
     device = await navigator.bluetooth.requestDevice(opts);
     device.addEventListener('gattserverdisconnected', () => { server = null; ch = null; notifyCh = null; if (keepTimer) { clearInterval(keepTimer); keepTimer = null; } });
     server = await device.gatt.connect();
+    try { await _reportBle(); } catch (e) {}
     const r = await pickChars();
     if (!r.best) {
       try { device.gatt.disconnect(); } catch (e) {}
