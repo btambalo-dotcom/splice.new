@@ -364,11 +364,10 @@
     if (!hasBluetooth()) { noBluetoothHelp(); return; }
     if (!window.Polono) { setStatus('Módulo POLONO não carregou.', 'err'); return; }
     try {
-      setStatus('Conectando e sondando a impressora...');
+      setStatus('Conectando...');
       await window.Polono.connect(true);
-      if (window.Polono.probe) await window.Polono.probe();     // v180 — descobre protocolo da X1
       await window.Polono.printTest(polonoOpt());
-      setStatus('Teste enviado. Saiu etiqueta? (se não, me avise)', 'ok');
+      setStatus('Teste enviado. Saiu a etiqueta?', 'ok');
     } catch (e) { setStatus('Erro: ' + (e && e.message ? e.message : e), 'err'); }
   }
 

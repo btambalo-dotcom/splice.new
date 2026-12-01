@@ -216,7 +216,7 @@
     return out;
   }
 
-  function isP31(){ const n=(device&&device.name||'').toUpperCase(); return n.includes('P31')||n.includes('POLONO'); }
+  function isP31(){ const n=(device&&device.name||'').toUpperCase(); return !n.includes('X1'); }  // tudo menos a X1 = TSPL (P31S)
 
   async function printCanvas(canvas, opt) {
     const p31 = isP31(); _notif = [];

@@ -1,3 +1,4 @@
+SPLICER v183 - P31S usa TSPL por padrao; remove sondagem do Testar
 SPLICER v182 - Niimbot X1: escrita com confirmacao + tempo antes de finalizar pagina
 SPLICER v181.1 - corrige empacotamento Niimbot (byte final)
 SPLICER v181 - ORGBRO X1 via protocolo Niimbot sobre FF00/FF02
