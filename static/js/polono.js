@@ -1,71 +1,107 @@
-/* SPLICER v170 — POLONO P31S (e similares) por Bluetooth. Protocolo TSPL, não Niimbot/ESC-POS.
-   Serviço BLE 0000ff00 / escrita ff02 (fallback ae00/ae01). Só tela; não mexe em banco. */
+/* SPLICER v175 — POLONO P31S / ORGBRO X1 e similares (TSPL) por Bluetooth.
+   Só tela; não mexe em banco. Web Bluetooth (no iPad: Bluefy).
+   v175: lista ampla de serviços/caracteristicas + mantem a conexao viva (notify) p/ a ORGBRO X1 nao cair. */
 (function () {
   'use strict';
-  const SVC = ['0000ff00-0000-1000-8000-00805f9b34fb', '0000ae00-0000-1000-8000-00805f9b34fb',
-               '0000ffe0-0000-1000-8000-00805f9b34fb', '0000fff0-0000-1000-8000-00805f9b34fb',
-               '000018f0-0000-1000-8000-00805f9b34fb', '49535343-fe7d-4ae5-8fa9-9fafd205e455',
-               'e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
-  const WCH = ['0000ff02-0000-1000-8000-00805f9b34fb', '0000ae01-0000-1000-8000-00805f9b34fb',
-               '0000ffe1-0000-1000-8000-00805f9b34fb', '0000fff2-0000-1000-8000-00805f9b34fb',
-               '00002af1-0000-1000-8000-00805f9b34fb', '49535343-8841-43f4-a8d4-ecbe34729bb3',
-               'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f'];
+  const B = (s) => (s.length === 4 ? '0000' + s + '-0000-1000-8000-00805f9b34fb' : s);
+  // serviços candidatos (impressoras térmicas/etiquetadoras BLE conhecidas)
+  const SVC = [
+    'ff00','ffe0','fff0','ff80','ffb0','ffd0','ffd5','fee7','fee0','ae00','ae30','ae3a',
+    'af00','18f0','fe79','ff10','ff12','ffa0','ffc0','ffd4','ffe5','abf0','e0ff',
+    '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+    'e7810a71-73ae-499d-8c15-faa9aef0c3f2',
+    '38eb4a80-c570-11e3-9507-0002a5d5c51b',
+    '0000ff00-0000-1000-8000-00805f9b34fb',
+  ].map(B);
+  // caracteristicas de escrita conhecidas (preferidas)
+  const WCH = [
+    'ff02','ff03','ffe1','ffe9','fff1','fff2','fff3','fee8','ae01','ae10','ae3b','2af1','ff01',
+    '49535343-8841-43f4-a8d4-ecbe34729bb3',
+    'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',
+    '38eb4a82-c570-11e3-9507-0002a5d5c51b',
+  ].map(B);
   const DPM = 8;                       // 203 dpi = 8 dots/mm
-  let device = null, server = null, ch = null, withResp = false;
+  let device = null, server = null, ch = null, withResp = false, notifyCh = null, keepTimer = null;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function connected() { return !!(server && server.connected && ch); }
 
-  async function pickChar() {
-    const svcs = await server.getPrimaryServices();
+  async function pickChars() {
+    let svcs = [];
+    try { svcs = await server.getPrimaryServices(); } catch (e) { svcs = []; }
+    let best = null, notif = null;
     for (const s of svcs) {
       let cs; try { cs = await s.getCharacteristics(); } catch (e) { continue; }
-      for (const c of cs) if (WCH.includes(c.uuid) && (c.properties.write || c.properties.writeWithoutResponse)) { withResp = !!c.properties.write; return c; }
-      for (const c of cs) { if (c.properties.write) { withResp = true; return c; } if (c.properties.writeWithoutResponse) { withResp = false; return c; } }
+      for (const c of cs) {
+        if (!notif && (c.properties.notify || c.properties.indicate)) notif = c;
+        if (!best && WCH.includes(c.uuid) && (c.properties.write || c.properties.writeWithoutResponse)) { best = c; withResp = !!c.properties.write; }
+      }
+      if (!best) for (const c of cs) {
+        if (c.properties.write) { best = c; withResp = true; break; }
+        if (c.properties.writeWithoutResponse) { best = c; withResp = false; break; }
+      }
+      if (best) break;
     }
-    return null;
+    return { best, notif, nsvc: svcs.length };
   }
+
   async function connect(all) {
     if (connected()) return;
-    const opts = all ? { acceptAllDevices: true, optionalServices: SVC }
-                     : { filters: SVC.map((s) => ({ services: [s] })), optionalServices: SVC };
+    const opts = { acceptAllDevices: true, optionalServices: SVC };
     device = await navigator.bluetooth.requestDevice(opts);
-    device.addEventListener('gattserverdisconnected', () => { server = null; ch = null; });
+    device.addEventListener('gattserverdisconnected', () => { server = null; ch = null; notifyCh = null; if (keepTimer) { clearInterval(keepTimer); keepTimer = null; } });
     server = await device.gatt.connect();
-    ch = await pickChar();
-    if (!ch) { try { device.gatt.disconnect(); } catch (e) {} throw new Error('Conectou mas não achei a característica de escrita (ff02).'); }
+    const r = await pickChars();
+    if (!r.best) {
+      try { device.gatt.disconnect(); } catch (e) {}
+      throw new Error(r.nsvc ? 'Conectou mas não achei por onde enviar (serviços: ' + r.nsvc + ').' : 'Conectou mas o iPad não liberou o canal desta impressora.');
+    }
+    ch = r.best; notifyCh = r.notif;
+    // mantem a conexao viva (ORGBRO X1 cai se nada escuta)
+    if (notifyCh) { try { await notifyCh.startNotifications(); notifyCh.addEventListener('characteristicvaluechanged', () => {}); } catch (e) {} }
   }
+
   async function writeRaw(bytes) {
-    const CH = withResp ? 100 : 100;
+    const CH = 100;
     for (let i = 0; i < bytes.length; i += CH) {
       const part = bytes.slice(i, i + CH);
-      if (withResp) await ch.writeValueWithResponse(part);        // confiável: não embaralha
-      else { await ch.writeValueWithoutResponse(part); await sleep(20); }
+      try {
+        if (withResp && ch.properties.write) await ch.writeValueWithResponse(part);
+        else await ch.writeValueWithoutResponse(part);
+      } catch (e) {
+        // fallback p/ o outro modo de escrita
+        try { if (withResp) await ch.writeValueWithoutResponse(part); else await ch.writeValueWithResponse(part); }
+        catch (e2) { throw e; }
+      }
+      if (!withResp) await sleep(16);
     }
+  }
+
+  function raster(canvas, widthDots) {    // mantido p/ compatibilidade (nao usado no TSPL)
+    return canvas;
   }
   const te = new TextEncoder();
   function concat(a) { const n = a.reduce((s, x) => s + x.length, 0); const o = new Uint8Array(n); let p = 0; for (const x of a) { o.set(x, p); p += x.length; } return o; }
 
-  // gira 90° p/ a largura virar a cabeça (≤ headDots) e monta BITMAP TSPL (0=preto).
   function buildLabel(canvas, opt) {
-    const headDots = opt.headDots || 96;      // 12 bytes
+    const headDots = opt.headDots || 96;
     const rot = document.createElement('canvas');
     rot.width = canvas.height; rot.height = canvas.width;
     const rx = rot.getContext('2d');
     rx.translate(rot.width / 2, rot.height / 2); rx.rotate(-Math.PI / 2);
     rx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
     let w = rot.width, h = rot.height, cv = rot;
-    if (w > headDots) {                        // reduz p/ caber na cabeça
+    if (w > headDots) {
       const sc = headDots / w; cv = document.createElement('canvas');
       cv.width = headDots; cv.height = Math.round(h * sc);
       const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(rot, 0, 0, cv.width, cv.height);
       w = cv.width; h = cv.height;
     }
     const bpr = Math.ceil(w / 8), ctx = cv.getContext('2d'), px = ctx.getImageData(0, 0, w, h).data;
-    const data = new Uint8Array(bpr * h).fill(0xff);   // branco = 1
+    const data = new Uint8Array(bpr * h).fill(0xff);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, a = px[i + 3];
       const lum = a < 128 ? 255 : px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
-      if (lum < 128) data[y * bpr + (x >> 3)] &= ~(0x80 >> (x & 7));   // preto = 0
+      if (lum < 128) data[y * bpr + (x >> 3)] &= ~(0x80 >> (x & 7));
     }
     const widthMm = Math.round(bpr * 8 / DPM);
     const lenMm = opt.gaps ? (opt.lengthMm || 40) : Math.max(10, Math.round(h / DPM));
@@ -79,7 +115,7 @@
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
     const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 96);
     x.fillStyle = '#000'; x.font = 'bold 30px Arial'; x.textBaseline = 'middle'; x.textAlign = 'center';
-    x.fillText('SPLICER OK', 120, 34); x.font = '20px Arial'; x.fillText('POLONO P31S', 120, 68);
+    x.fillText('SPLICER OK', 120, 34); x.font = '20px Arial'; x.fillText('ORGBRO / P31S', 120, 68);
     await printCanvas(cv, opt || {});
   }
   window.Polono = { connect, connected, printCanvas, printTest };
