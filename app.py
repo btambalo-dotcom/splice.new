@@ -11787,16 +11787,17 @@ def api_map_bulk_device_info(map_id):
     return jsonify({"ok": True, "box_model_updated": upd_model, "splitter_updated": upd_spl, "not_found": not_found})
 
 
-_BLE_DEBUG = {"data": None}
+_BLE_DEBUG = {}
 
 @app.route("/api/debug/ble", methods=["POST", "GET"])
 def api_debug_ble():
-    """v176 — diagnóstico temporário do Bluetooth da impressora (sem login, sem dados sensíveis)."""
+    """v176/180 — diagnóstico temporário do Bluetooth da impressora (guarda por fase: print, probe, connect)."""
     if request.method == "POST":
-        _BLE_DEBUG["data"] = {"at": datetime.utcnow().isoformat() + "Z",
-                              "body": request.get_json(silent=True) or {}}
+        body = request.get_json(silent=True) or {}
+        phase = str(body.get("phase") or ("connect" if "services" in body else "other"))
+        _BLE_DEBUG[phase] = {"at": datetime.utcnow().isoformat() + "Z", "body": body}
         return jsonify({"ok": True})
-    return jsonify(_BLE_DEBUG["data"] or {"empty": True})
+    return jsonify(_BLE_DEBUG or {"empty": True})
 
 
 @app.route("/api/maps/<int:map_id>/bulk-info", methods=["POST"])
