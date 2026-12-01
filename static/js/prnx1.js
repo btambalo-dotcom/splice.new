@@ -28,11 +28,11 @@
   async function pickChars() {
     let svcs = [];
     try { svcs = await server.getPrimaryServices(); } catch (e) { svcs = []; }
-    let best = null, notif = null;
+    let best = null, notifs = [];
     for (const s of svcs) {
       let cs; try { cs = await s.getCharacteristics(); } catch (e) { continue; }
       for (const c of cs) {
-        if (!notif && (c.properties.notify || c.properties.indicate)) notif = c;
+        if (c.properties.notify || c.properties.indicate) notifs.push(c);
         if (!best && WCH.includes(c.uuid) && (c.properties.write || c.properties.writeWithoutResponse)) { best = c; withResp = !!c.properties.write; }
       }
       if (!best) for (const c of cs) {
@@ -41,7 +41,7 @@
       }
       if (best) break;
     }
-    return { best, notif, nsvc: svcs.length };
+    return { best, notif: notifs[0] || null, notifs, nsvc: svcs.length };
   }
 
   async function _reportBle() {
@@ -74,8 +74,19 @@
       throw new Error(r.nsvc ? 'Conectou mas não achei por onde enviar (serviços: ' + r.nsvc + ').' : 'Conectou mas o iPad não liberou o canal desta impressora.');
     }
     ch = r.best; notifyCh = r.notif;
-    // mantem a conexao viva (ORGBRO X1 cai se nada escuta)
-    if (notifyCh) { try { await notifyCh.startNotifications(); notifyCh.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; let h=''; for (let i=0;i<v.byteLength && i<40;i++) h += ('0'+v.getUint8(i).toString(16)).slice(-2); _notif.push(h); }); } catch (e) {} }
+    // escuta TODOS os canais de notify (FF01 e FF03), marcando a origem
+    const nlist = (r.notifs && r.notifs.length) ? r.notifs : (notifyCh ? [notifyCh] : []);
+    for (const nc of nlist) {
+      try {
+        await nc.startNotifications();
+        const tag = (nc.uuid || '').replace(/-.*/, '').slice(-4).toUpperCase();
+        nc.addEventListener('characteristicvaluechanged', (e) => {
+          const v = e.target.value; let h = '';
+          for (let i = 0; i < v.byteLength && i < 60; i++) h += ('0' + v.getUint8(i).toString(16)).slice(-2);
+          _notif.push(tag + ':' + h);
+        });
+      } catch (e) {}
+    }
   }
 
   async function writeRaw(bytes) {
@@ -282,6 +293,8 @@
     } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto, notif: _notif.slice(0, 12) }); throw e; }
   }
   async function printTest(opt) {
+    // X1: so diagnostica (nao gasta etiqueta) ate acharmos o protocolo certo
+    if (isX1()) { await probe(); return; }
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
     const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 96);
     x.fillStyle = '#000'; x.font = 'bold 30px Arial'; x.textBaseline = 'middle'; x.textAlign = 'center';
@@ -290,13 +303,18 @@
   }
   async function probe() {
     const Q = {
-      'escpos_dle_01': [0x10,0x04,0x01],
-      'escpos_dle_04': [0x10,0x04,0x04],
-      'esc_init': [0x1b,0x40],
-      'niimbot_heartbeat': [0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa],
-      'niimbot_getinfo': [0x55,0x55,0x40,0x01,0x01,0x40,0xaa,0xaa],
-      'cat_getstate': [0x51,0x78,0xa3,0x00,0x01,0x00,0x00,0x00,0xff],
-      'luck_query': [0x1f,0x1b,0x1f,0x2a,0x01]
+      'niimbot_heartbeat':   [0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa],
+      'niimbot_getinfo_01':  [0x55,0x55,0x40,0x01,0x01,0x40,0xaa,0xaa],
+      'niimbot_getinfo_0b':  [0x55,0x55,0x40,0x01,0x0b,0x4b,0xaa,0xaa],
+      'niimbot_getinfo_0c':  [0x55,0x55,0x40,0x01,0x0c,0x4c,0xaa,0xaa],
+      'niimbot_rfid':        [0x55,0x55,0x1a,0x01,0x00,0x1b,0xaa,0xaa],
+      'niimbot_getstatus':   [0x55,0x55,0xa3,0x01,0x01,0xa2,0xaa,0xaa],
+      'niimbot_getvolt':     [0x55,0x55,0x27,0x01,0x01,0x26,0xaa,0xaa],
+      'niimbot_labeltype':   [0x55,0x55,0x21,0x01,0x01,0x20,0xaa,0xaa],
+      'escpos_dle_04':       [0x10,0x04,0x04],
+      'esc_init':            [0x1b,0x40],
+      'luck_getinfo':        [0x10,0xff,0x20,0xf1],
+      'tspl_status':         [0x1b,0x21,0x3f,0x0d,0x0a]
     };
     const out = {};
     for (const k in Q) {
@@ -306,9 +324,9 @@
         if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(b);
         else await ch.writeValueWithResponse(b);
       } catch (e) { out[k] = 'werr'; continue; }
-      await sleep(500); out[k] = _notif.slice(0, 6);
+      await sleep(450); out[k] = _notif.slice(0, 8);
     }
-    await _report({ phase: 'probe', name: device && device.name, results: out });
+    await _report({ phase: 'probe', name: device && device.name, wuuid: ch && ch.uuid, results: out });
     return out;
   }
 

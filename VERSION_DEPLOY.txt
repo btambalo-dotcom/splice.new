@@ -1,3 +1,4 @@
+SPLICER v191 - diagnostico X1: escuta FF01+FF03, perguntas niimbot ampliadas, Testar nao gasta etiqueta
 SPLICER v190 - X1 via TSPL (familia ff00/ff02 203dpi imprime TSPL, igual P31S)
 SPLICER v189 - X1 MakeID sequencia completa (densidade+papel+wake+GS v0 row-major MSB+formfeed+stop)
 SPLICER v188 - X1 agora usa protocolo MakeID de verdade (printCanvas liga buildMakeID/sendMakeID)
