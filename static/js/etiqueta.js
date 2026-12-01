@@ -105,6 +105,14 @@
   // Modelos (as opções das fotos de campo)
   function buildText(mode, rec) {
     const sps = parseSplitters(rec.device);
+    if (mode === 'fusao') {               // v174 — mapa de fusão: 2 linhas por etiqueta (colar na caixa)
+      const src = String((rec && (rec.info || rec.device_info)) || '');
+      const parts = src.split('|').map((x) => x.trim()).filter(Boolean);
+      if (!parts.length) return '';
+      const pairs = [];
+      for (let i = 0; i < parts.length; i += 2) pairs.push(parts.slice(i, i + 2).join('\n'));
+      return pairs.join('\n\n');
+    }
     if (mode === 'cabo') {               // nome do cabo + fibras usadas na caixa (1 etiqueta por cabo)
       const seen = new Set();   // cabo com o mesmo nome (entra e sai) = 1 etiqueta só
       return cablesInfo(rec).filter((ci) => {
@@ -459,7 +467,9 @@
     const sps = parseSplitters(currentRec.device);
     const has1x4 = sps.some((s) => s.s);
     const hasCabo = !!cableInfo(currentRec).cabo;
-    document.getElementById('etq-mode').value = hasCabo ? 'completa' : (has1x4 ? 'tampa' : 'splitter');
+    const _info = String(currentRec.info || currentRec.device_info || '');
+    const isFusao = _info.includes('|') && /\bto\b/i.test(_info);   // v174 — mapa de fusão
+    document.getElementById('etq-mode').value = isFusao ? 'fusao' : (hasCabo ? 'completa' : (has1x4 ? 'tampa' : 'splitter'));
     applyMode();
     setStatus(hasBluetooth() ? '' : 'Sem Bluetooth neste navegador (no iPad use o Bluefy) — dá para usar "Compartilhar imagem".', hasBluetooth() ? '' : 'err');
     updateConnLabel();
