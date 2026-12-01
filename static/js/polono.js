@@ -175,15 +175,14 @@
       const hdr = [(y >> 8) & 0xff, y & 0xff, c[0] & 0xff, c[1] & 0xff, c[2] & 0xff, 1];
       pk.push(niimPkt(0x85, hdr.concat(Array.from(row))));
     }
-    pk.push(niimPkt(0xe3, [1]));             // fim pagina
-    pk.push(niimPkt(0xf3, [1]));             // fim impressao
-    return pk;
+    return pk;   // imagem; fim de pagina/impressao vao com tempo no envio
   }
+  function buildNiimbotEnd() { return [niimPkt(0xe3, [1]), niimPkt(0xf3, [1])]; }
   async function sendNiimbot(pkts) {
     for (const p of pkts) {
-      try { if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(p); else await ch.writeValueWithResponse(p); }
-      catch (e) { try { await ch.writeValueWithResponse(p); } catch (e2) { throw e; } }
-      await sleep(12);
+      try { if (ch.properties.write) await ch.writeValueWithResponse(p); else await ch.writeValueWithoutResponse(p); }
+      catch (e) { try { await ch.writeValueWithoutResponse(p); } catch (e2) { throw e; } }
+      await sleep(8);
     }
   }
 
@@ -223,8 +222,8 @@
     const p31 = isP31(); _notif = [];
     try {
       if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
-      else { const pk = buildNiimbot(canvas, opt || {}); await sendNiimbot(pk); }
-      await sleep(500);
+      else { await sendNiimbot(buildNiimbot(canvas, opt || {})); await sleep(1500); await sendNiimbot(buildNiimbotEnd()); }
+      await sleep(600);
       await _report({ phase: 'print', ok: true, proto: p31 ? 'tspl' : 'niimbot', chUuid: ch && ch.uuid, notif: _notif.slice(0, 12) });
     } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto: p31 ? 'tspl' : 'niimbot', notif: _notif.slice(0, 12) }); throw e; }
   }
