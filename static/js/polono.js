@@ -21,7 +21,7 @@
     '38eb4a82-c570-11e3-9507-0002a5d5c51b',
   ].map(B);
   const DPM = 8;                       // 203 dpi = 8 dots/mm
-  let device = null, server = null, ch = null, withResp = false, notifyCh = null, keepTimer = null;
+  let device = null, server = null, ch = null, withResp = false, notifyCh = null, keepTimer = null, forceNoResp = false, _notif = [];
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function connected() { return !!(server && server.connected && ch); }
 
@@ -75,22 +75,23 @@
     }
     ch = r.best; notifyCh = r.notif;
     // mantem a conexao viva (ORGBRO X1 cai se nada escuta)
-    if (notifyCh) { try { await notifyCh.startNotifications(); notifyCh.addEventListener('characteristicvaluechanged', () => {}); } catch (e) {} }
+    if (notifyCh) { try { await notifyCh.startNotifications(); notifyCh.addEventListener('characteristicvaluechanged', (e) => { const v = e.target.value; let h=''; for (let i=0;i<v.byteLength && i<40;i++) h += ('0'+v.getUint8(i).toString(16)).slice(-2); _notif.push(h); }); } catch (e) {} }
   }
 
   async function writeRaw(bytes) {
-    const CH = 100;
+    const noResp = forceNoResp || !withResp;
+    const CH = noResp ? 128 : 100;
     for (let i = 0; i < bytes.length; i += CH) {
       const part = bytes.slice(i, i + CH);
       try {
-        if (withResp && ch.properties.write) await ch.writeValueWithResponse(part);
+        if (noResp && ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(part);
+        else if (ch.properties.write) await ch.writeValueWithResponse(part);
         else await ch.writeValueWithoutResponse(part);
       } catch (e) {
-        // fallback p/ o outro modo de escrita
-        try { if (withResp) await ch.writeValueWithoutResponse(part); else await ch.writeValueWithResponse(part); }
+        try { if (noResp) await ch.writeValueWithResponse(part); else await ch.writeValueWithoutResponse(part); }
         catch (e2) { throw e; }
       }
-      if (!withResp) await sleep(16);
+      if (noResp) await sleep(15);
     }
   }
 
@@ -162,10 +163,13 @@
   function isP31(){ const n=(device&&device.name||'').toUpperCase(); return n.includes('P31')||n.includes('POLONO'); }
 
   async function printCanvas(canvas, opt) {
-    const bytes = isP31() ? buildLabel(canvas, opt || {}) : buildLabelPhomemo(canvas, opt || {});
-    const proto = isP31() ? 'tspl' : 'phomemo';
-    try { await writeRaw(bytes); await _report({ phase: 'print', ok: true, proto: proto, wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); }
-    catch (e) { await _report({ phase: 'print', ok: false, err: String(e), wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); throw e; }
+    const p31 = isP31();
+    forceNoResp = !p31;                                  // Phomemo/X1 = sem resposta
+    _notif = [];
+    const bytes = p31 ? buildLabel(canvas, opt || {}) : buildLabelPhomemo(canvas, opt || {});
+    const proto = p31 ? 'tspl' : 'phomemo';
+    try { await writeRaw(bytes); await sleep(400); await _report({ phase: 'print', ok: true, proto: proto, wrote: bytes.length, noResp: forceNoResp, chUuid: ch && ch.uuid, notif: _notif.slice(0,10) }); }
+    catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto: proto, wrote: bytes.length, notif: _notif.slice(0,10) }); throw e; }
   }
   async function printTest(opt) {
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
