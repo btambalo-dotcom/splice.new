@@ -1,3 +1,4 @@
+SPLICER v174.1 - corrige cache-bust da etiqueta.js (modo Fusao)
 SPLICER v174 - etiqueta modo Fusao (mapa de fusao, 2 linhas por etiqueta)
 SPLICER v173.1 - acessos mostram horario da Florida (EST/EDT)
 SPLICER v173 - historico de acessos e acoes (login + acoes importantes), so admin
