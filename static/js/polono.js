@@ -134,9 +134,10 @@
   function niimPkt(cmd, data) {
     data = data || [];
     let chk = cmd ^ data.length; for (const b of data) chk ^= b;
-    const o = new Uint8Array(6 + data.length);
-    o[0] = 0x55; o[1] = 0x55; o[2] = cmd; o[3] = data.length;
-    o.set(data, 4); o[4 + data.length] = chk & 0xff; o[5 + data.length] = 0xaa; o[6 + data.length - 1 + 0] = 0xaa;
+    const n = data.length;
+    const o = new Uint8Array(7 + n);                 // 55 55 cmd len [data] chk aa aa
+    o[0] = 0x55; o[1] = 0x55; o[2] = cmd; o[3] = n;
+    o.set(data, 4); o[4 + n] = chk & 0xff; o[5 + n] = 0xaa; o[6 + n] = 0xaa;
     return o;
   }
   function popc(b) { b = b - ((b >> 1) & 0x55); b = (b & 0x33) + ((b >> 2) & 0x33); return (((b + (b >> 4)) & 0x0f) * 1); }

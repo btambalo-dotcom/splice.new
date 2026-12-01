@@ -1,3 +1,4 @@
+SPLICER v181.1 - corrige empacotamento Niimbot (byte final)
 SPLICER v181 - ORGBRO X1 via protocolo Niimbot sobre FF00/FF02
 SPLICER v180 - sonda de protocolo da X1 + Wire3 etiqueta com nome e sem repetir
 SPLICER v179 - X1 Phomemo sem-resposta 128b + captura notify
