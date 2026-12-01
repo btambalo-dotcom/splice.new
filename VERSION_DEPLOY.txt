@@ -1,3 +1,4 @@
+SPLICER v185 - no-cache no mapa e nos JS (iPad pegava versao antiga)
 SPLICER v184 - ORGBRO X1 via protocolo MakeID/XeasyLa (framing 10FFFE + GS v0 coluna-major)
 SPLICER v183 - P31S usa TSPL por padrao; remove sondagem do Testar
 SPLICER v182 - Niimbot X1: escrita com confirmacao + tempo antes de finalizar pagina

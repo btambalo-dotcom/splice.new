@@ -2671,6 +2671,16 @@ def _audit_after(response):
                 _audit(label, _audit_detail(request.view_args))
     except Exception:
         pass
+    # v185 — não cachear o mapa nem os JS da etiqueta (iPad pegava versão antiga)
+    try:
+        ct = response.content_type or ""
+        path = request.path or ""
+        if ("text/html" in ct) or path.endswith(".js") or "/view" in path:
+            response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+    except Exception:
+        pass
     return response
 
 
