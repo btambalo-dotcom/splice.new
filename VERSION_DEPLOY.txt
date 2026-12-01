@@ -1,3 +1,4 @@
+SPLICER v178 - ORGBRO X1 usa protocolo Phomemo/ESC-POS (GS v 0); P31S continua TSPL
 SPLICER v177 - teste reporta resultado da escrita (diag X1)
 SPLICER v176 - diagnostico BLE da impressora (temporario) p/ achar o canal da ORGBRO X1
 SPLICER v175 - driver TSPL cobre mais etiquetadoras (ORGBRO X1) + keep-alive

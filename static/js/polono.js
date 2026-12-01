@@ -129,9 +129,42 @@
     return concat([head, data, te.encode('\r\nPRINT 1\r\n')]);
   }
   async function _report(obj) { try { await fetch('/api/debug/ble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ name: device && device.name || '' }, obj)) }); } catch (e) {} }
+  // v178 — Phomemo/D30 (ORGBRO X1): ESC/POS GS v 0, preto = bit 1
+  function buildLabelPhomemo(canvas, opt) {
+    const headDots = opt.headDots || 96;
+    const rot = document.createElement('canvas');
+    rot.width = canvas.height; rot.height = canvas.width;
+    const rx = rot.getContext('2d');
+    rx.translate(rot.width / 2, rot.height / 2); rx.rotate(-Math.PI / 2);
+    rx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    let w = rot.width, h = rot.height, cv = rot;
+    if (w > headDots) {
+      const sc = headDots / w; cv = document.createElement('canvas');
+      cv.width = headDots; cv.height = Math.round(h * sc);
+      const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(rot, 0, 0, cv.width, cv.height);
+      w = cv.width; h = cv.height;
+    }
+    const bpr = Math.ceil(w / 8), ctx = cv.getContext('2d'), px = ctx.getImageData(0, 0, w, h).data;
+    const data = new Uint8Array(bpr * h);                 // 0 = branco
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, a = px[i + 3];
+      const lum = a < 128 ? 255 : px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+      if (lum < 128) data[y * bpr + (x >> 3)] |= (0x80 >> (x & 7));   // preto = 1
+    }
+    const head = new Uint8Array([0x1f,0x11,0x24,0x00, 0x1b,0x40, 0x1b,0x61,0x01,
+      0x1d,0x76,0x30,0x00, bpr & 0xff,(bpr>>8)&0xff, h & 0xff,(h>>8)&0xff]);
+    const foot = new Uint8Array([0x1b,0x64,0x02, 0x1f,0x11,0x08, 0x1f,0x11,0x0e, 0x1f,0x11,0x07]);
+    const out = new Uint8Array(head.length + data.length + foot.length);
+    out.set(head,0); out.set(data,head.length); out.set(foot,head.length+data.length);
+    return out;
+  }
+
+  function isP31(){ const n=(device&&device.name||'').toUpperCase(); return n.includes('P31')||n.includes('POLONO'); }
+
   async function printCanvas(canvas, opt) {
-    const bytes = buildLabel(canvas, opt || {});
-    try { await writeRaw(bytes); await _report({ phase: 'print', ok: true, wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); }
+    const bytes = isP31() ? buildLabel(canvas, opt || {}) : buildLabelPhomemo(canvas, opt || {});
+    const proto = isP31() ? 'tspl' : 'phomemo';
+    try { await writeRaw(bytes); await _report({ phase: 'print', ok: true, proto: proto, wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); }
     catch (e) { await _report({ phase: 'print', ok: false, err: String(e), wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); throw e; }
   }
   async function printTest(opt) {
