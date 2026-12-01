@@ -128,7 +128,12 @@
     const head = te.encode(`SIZE ${widthMm} mm,${lenMm} mm\r\nGAP ${gap} mm,0 mm\r\nDIRECTION 0,0\r\nDENSITY ${dens}\r\nCLS\r\nBITMAP 0,0,${bpr},${h},1,`);
     return concat([head, data, te.encode('\r\nPRINT 1\r\n')]);
   }
-  async function printCanvas(canvas, opt) { await writeRaw(buildLabel(canvas, opt || {})); }
+  async function _report(obj) { try { await fetch('/api/debug/ble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ name: device && device.name || '' }, obj)) }); } catch (e) {} }
+  async function printCanvas(canvas, opt) {
+    const bytes = buildLabel(canvas, opt || {});
+    try { await writeRaw(bytes); await _report({ phase: 'print', ok: true, wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); }
+    catch (e) { await _report({ phase: 'print', ok: false, err: String(e), wrote: bytes.length, withResp: withResp, chUuid: ch && ch.uuid }); throw e; }
+  }
   async function printTest(opt) {
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
     const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 96);
