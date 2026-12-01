@@ -178,5 +178,29 @@
     x.fillText('SPLICER OK', 120, 34); x.font = '20px Arial'; x.fillText('ORGBRO / P31S', 120, 68);
     await printCanvas(cv, opt || {});
   }
-  window.Polono = { connect, connected, printCanvas, printTest };
+  async function probe() {
+    const Q = {
+      'escpos_dle_01': [0x10,0x04,0x01],
+      'escpos_dle_04': [0x10,0x04,0x04],
+      'esc_init': [0x1b,0x40],
+      'niimbot_heartbeat': [0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa],
+      'niimbot_getinfo': [0x55,0x55,0x40,0x01,0x01,0x40,0xaa,0xaa],
+      'cat_getstate': [0x51,0x78,0xa3,0x00,0x01,0x00,0x00,0x00,0xff],
+      'luck_query': [0x1f,0x1b,0x1f,0x2a,0x01]
+    };
+    const out = {};
+    for (const k in Q) {
+      _notif = [];
+      try {
+        const b = new Uint8Array(Q[k]);
+        if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(b);
+        else await ch.writeValueWithResponse(b);
+      } catch (e) { out[k] = 'werr'; continue; }
+      await sleep(500); out[k] = _notif.slice(0, 6);
+    }
+    await _report({ phase: 'probe', name: device && device.name, results: out });
+    return out;
+  }
+
+  window.Polono = { connect, connected, printCanvas, printTest, probe };
 })();

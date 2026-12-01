@@ -105,11 +105,12 @@
   // Modelos (as opções das fotos de campo)
   function buildText(mode, rec) {
     const sps = parseSplitters(rec.device);
-    if (mode === 'fusao') {               // v174 — mapa de fusão: 2 linhas por etiqueta (colar na caixa)
+    if (mode === 'fusao') {               // v174/180 — nome da caixa + mapa de fusão (2 linhas por etiqueta)
       const src = String((rec && (rec.info || rec.device_info)) || '');
       const parts = src.split('|').map((x) => x.trim()).filter(Boolean);
-      if (!parts.length) return '';
       const pairs = [];
+      const nome = String((rec && rec.device) || '').trim();
+      if (nome) pairs.push(nome);          // 1a etiqueta = nome da caixa
       for (let i = 0; i < parts.length; i += 2) pairs.push(parts.slice(i, i + 2).join('\n'));
       return pairs.join('\n\n');
     }
@@ -205,6 +206,7 @@
     const mode = (document.getElementById('etq-mode') || {}).value;
     const seq = [];
     let rest = labels;
+    if (mode === 'fusao') { return labels.slice(); }   // v180 — Wire 3: um de cada, sem repetir
     if (mode === 'completa' && labels.length > 1) {
       // etiquetas de cabo saem 1x cada; as da caixa saem "copies" vezes
       let nCab = 1;
@@ -361,8 +363,13 @@
   async function testPolono() {
     if (!hasBluetooth()) { noBluetoothHelp(); return; }
     if (!window.Polono) { setStatus('Módulo POLONO não carregou.', 'err'); return; }
-    try { setStatus('Conectando e testando...'); await window.Polono.connect(true); await window.Polono.printTest(polonoOpt()); setStatus('Teste enviado. Saiu "SPLICER OK"?', 'ok'); }
-    catch (e) { setStatus('Erro: ' + (e && e.message ? e.message : e), 'err'); }
+    try {
+      setStatus('Conectando e sondando a impressora...');
+      await window.Polono.connect(true);
+      if (window.Polono.probe) await window.Polono.probe();     // v180 — descobre protocolo da X1
+      await window.Polono.printTest(polonoOpt());
+      setStatus('Teste enviado. Saiu etiqueta? (se não, me avise)', 'ok');
+    } catch (e) { setStatus('Erro: ' + (e && e.message ? e.message : e), 'err'); }
   }
 
   // v169 — impressão ESC/POS (POTONO e afins)

@@ -1,3 +1,4 @@
+SPLICER v180 - sonda de protocolo da X1 + Wire3 etiqueta com nome e sem repetir
 SPLICER v179 - X1 Phomemo sem-resposta 128b + captura notify
 SPLICER v178 - ORGBRO X1 usa protocolo Phomemo/ESC-POS (GS v 0); P31S continua TSPL
 SPLICER v177 - teste reporta resultado da escrita (diag X1)
