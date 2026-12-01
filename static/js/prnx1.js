@@ -270,10 +270,12 @@
 
   async function printCanvas(canvas, opt) {
     const x1 = isX1(); const p31 = isP31(); _notif = [];
-    const proto = x1 ? 'makeid' : (p31 ? 'tspl' : 'niimbot');
+    // X1: mesma familia ff00/ff02 203dpi -> TSPL (como a P31S que ja funciona), com write-with-response
+    const useTspl = x1 ? (opt.x1proto !== 'makeid') : p31;
+    const proto = x1 ? (useTspl ? 'tspl-x1' : 'makeid') : (p31 ? 'tspl' : 'niimbot');
     try {
-      if (x1) { await sendMakeID(buildMakeID(canvas, opt || {})); }
-      else if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
+      if (x1 && !useTspl) { await sendMakeID(buildMakeID(canvas, opt || {})); }
+      else if (useTspl) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
       else { await sendNiimbot(buildNiimbot(canvas, opt || {})); await sleep(1500); await sendNiimbot(buildNiimbotEnd()); }
       await sleep(600);
       await _report({ phase: 'print', ok: true, proto, chUuid: ch && ch.uuid, notif: _notif.slice(0, 12) });
