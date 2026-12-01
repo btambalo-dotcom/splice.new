@@ -1,3 +1,4 @@
+SPLICER v189 - X1 MakeID sequencia completa (densidade+papel+wake+GS v0 row-major MSB+formfeed+stop)
 SPLICER v188 - X1 agora usa protocolo MakeID de verdade (printCanvas liga buildMakeID/sendMakeID)
 SPLICER v187 - rota nova /x1/<id> sem cache (fura cache de HTML do iPad)
 SPLICER v186 - driver em caminho novo (prnx1.js/etq2.js) p/ furar cache do iPad

@@ -219,36 +219,43 @@
   // v184 — Protocolo MakeID/XeasyLa (ORGBRO X1): framing 10 FF FE + GS v 0, bitmap coluna-major, preto=1
   function buildMakeID(canvas, opt) {
     const headDots = opt.headDots || 96;
-    // gira -90 => largura = cabeça (<=headDots)
+    // gira -90 => eixo longo do texto corre no sentido do papel; largura vira <=headDots
     const rot = document.createElement('canvas'); rot.width = canvas.height; rot.height = canvas.width;
     const rx = rot.getContext('2d'); rx.translate(rot.width / 2, rot.height / 2); rx.rotate(-Math.PI / 2);
     rx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
     let w = rot.width, h = rot.height, src = rot;
     if (w > headDots) { const sc = headDots / w; src = document.createElement('canvas'); src.width = headDots; src.height = Math.round(h * sc); const c = src.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, src.width, src.height); c.drawImage(rot, 0, 0, src.width, src.height); w = src.width; h = src.height; }
-    // altura multipla de 8 (conteudo no rodape; topo em branco)
-    const H = Math.ceil(h / 8) * 8, W = w;
+    // largura em bytes (multipla de 8); conteudo alinhado a esquerda
+    const Wbytes = Math.ceil(w / 8), W = Wbytes * 8, H = h;
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const cc = cv.getContext('2d'); cc.fillStyle = '#fff'; cc.fillRect(0, 0, W, H); cc.drawImage(src, 0, H - h);
+    const cc = cv.getContext('2d'); cc.fillStyle = '#fff'; cc.fillRect(0, 0, W, H); cc.drawImage(src, 0, 0);
     const px = cc.getImageData(0, 0, W, H).data;
-    // coluna-major, de baixo pra cima, 8 px/byte (LSB = mais acima do grupo), preto=1
-    const data = [];
-    for (let x = 0; x < W; x++) {
-      const chunk = [];
-      for (let y = H - 1; y >= 0; y--) {
-        const i = (y * W + x) * 4; const a = px[i + 3];
-        const white = (a < 128) || (px[i + 2] >= 250 && px[i + 1] >= 250 && px[i] >= 250);
-        chunk.unshift(white ? 0 : 1);
-        if (chunk.length === 8) { let b = 0; for (let k = 0; k < 8; k++) if (chunk[k]) b |= (1 << k); data.push(b); chunk.length = 0; }
+    // GS v 0 padrao: linha-a-linha (row-major), MSB primeiro, preto=1
+    const bmp = [];
+    for (let y = 0; y < H; y++) {
+      for (let bx = 0; bx < Wbytes; bx++) {
+        let b = 0;
+        for (let bit = 0; bit < 8; bit++) {
+          const x = bx * 8 + bit; const i = (y * W + x) * 4; const a = px[i + 3];
+          const white = (a < 128) || (px[i + 2] >= 250 && px[i + 1] >= 250 && px[i] >= 250);
+          if (!white) b |= (0x80 >> bit);
+        }
+        bmp.push(b);
       }
     }
-    const prefix = [0x10,0xFF,0xFE,0x01, 0x10,0xFF,0xFE,0x40, 0x1D,0x76,0x30, (H>>8)&0xFF, H&0xFF, (W>>8)&0xFF, W&0xFF, 0x00];
-    const postfix = [0x1B,0x4A,0x40, 0x10,0xFF,0xFE,0x45];
-    return new Uint8Array(prefix.concat(data).concat(postfix));
+    const density = (opt.density != null ? opt.density : 0x05);
+    // sequencia validada (familia AiYin/MakeID, GATT ff00/ff02, enquadramento 10 FF FE)
+    const head = [
+      0x10,0xFF,0x10,0x00, density,                 // densidade
+      0x10,0xFF,0x84,0x00,                          // tipo de papel (gap/label)
+      0,0,0,0,0,0,0,0,0,0,0,0,                       // acordar (12 nulls)
+      0x10,0xFF,0xFE,0x01,                          // habilitar
+      0x1D,0x76,0x30,0x00, Wbytes&0xFF,(Wbytes>>8)&0xFF, H&0xFF,(H>>8)&0xFF  // GS v 0
+    ];
+    const tail = [0x1D,0x0C, 0x10,0xFF,0xFE,0x45];   // form feed + parar
+    return new Uint8Array(head.concat(bmp).concat(tail));
   }
   async function sendMakeID(bytes) {
-    // handshake/wake
-    try { await ch.writeValueWithoutResponse(new Uint8Array([0x10,0xFF,0x20,0xF1])); } catch (e) {}
-    await sleep(120);
     const CH = 128;
     for (let i = 0; i < bytes.length; i += CH) {
       const part = bytes.slice(i, i + CH);
