@@ -130,6 +130,62 @@
     return concat([head, data, te.encode('\r\nPRINT 1\r\n')]);
   }
   async function _report(obj) { try { await fetch('/api/debug/ble', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ name: device && device.name || '' }, obj)) }); } catch (e) {} }
+  // v181 — Protocolo Niimbot sobre FF00/FF02 (ORGBRO X1 respondeu ao heartbeat Niimbot)
+  function niimPkt(cmd, data) {
+    data = data || [];
+    let chk = cmd ^ data.length; for (const b of data) chk ^= b;
+    const o = new Uint8Array(6 + data.length);
+    o[0] = 0x55; o[1] = 0x55; o[2] = cmd; o[3] = data.length;
+    o.set(data, 4); o[4 + data.length] = chk & 0xff; o[5 + data.length] = 0xaa; o[6 + data.length - 1 + 0] = 0xaa;
+    return o;
+  }
+  function popc(b) { b = b - ((b >> 1) & 0x55); b = (b & 0x33) + ((b >> 2) & 0x33); return (((b + (b >> 4)) & 0x0f) * 1); }
+  function niimRows(canvas, headDots) {
+    const rot = document.createElement('canvas'); rot.width = canvas.height; rot.height = canvas.width;
+    const rx = rot.getContext('2d'); rx.translate(rot.width / 2, rot.height / 2); rx.rotate(-Math.PI / 2);
+    rx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    let w = rot.width, h = rot.height, cv = rot;
+    if (w > headDots) { const sc = headDots / w; cv = document.createElement('canvas'); cv.width = headDots; cv.height = Math.round(h * sc); const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(rot, 0, 0, cv.width, cv.height); w = cv.width; h = cv.height; }
+    // largura multipla de 8
+    const bpr = Math.ceil(w / 8), W = bpr * 8;
+    const px = cv.getContext('2d').getImageData(0, 0, w, h).data;
+    const rows = [];
+    for (let y = 0; y < h; y++) {
+      const row = new Uint8Array(bpr);
+      for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; const a = px[i + 3]; const lum = a < 128 ? 255 : px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114; if (lum < 128) row[x >> 3] |= (0x80 >> (x & 7)); }
+      rows.push(row);
+    }
+    return { rows: rows, bpr: bpr, W: W, H: h };
+  }
+  function buildNiimbot(canvas, opt) {
+    const r = niimRows(canvas, opt.headDots || 96);
+    const dens = Math.max(1, Math.min(5, Math.round((opt.density || 10) / 3)));
+    const pk = [];
+    pk.push(niimPkt(0x21, [dens]));          // densidade
+    pk.push(niimPkt(0x23, [1]));             // tipo etiqueta (gap)
+    pk.push(niimPkt(0x01, [1]));             // inicia impressao
+    pk.push(niimPkt(0x03, [1]));             // inicia pagina
+    pk.push(niimPkt(0x13, [(r.H >> 8) & 0xff, r.H & 0xff, (r.W >> 8) & 0xff, r.W & 0xff])); // dimensao
+    pk.push(niimPkt(0x15, [0, 1]));          // quantidade
+    for (let y = 0; y < r.rows.length; y++) {
+      const row = r.rows[y];
+      const third = Math.ceil(r.bpr / 3); let c = [0, 0, 0];
+      for (let k = 0; k < r.bpr; k++) c[Math.min(2, Math.floor(k / third))] += popc(row[k]);
+      const hdr = [(y >> 8) & 0xff, y & 0xff, c[0] & 0xff, c[1] & 0xff, c[2] & 0xff, 1];
+      pk.push(niimPkt(0x85, hdr.concat(Array.from(row))));
+    }
+    pk.push(niimPkt(0xe3, [1]));             // fim pagina
+    pk.push(niimPkt(0xf3, [1]));             // fim impressao
+    return pk;
+  }
+  async function sendNiimbot(pkts) {
+    for (const p of pkts) {
+      try { if (ch.properties.writeWithoutResponse) await ch.writeValueWithoutResponse(p); else await ch.writeValueWithResponse(p); }
+      catch (e) { try { await ch.writeValueWithResponse(p); } catch (e2) { throw e; } }
+      await sleep(12);
+    }
+  }
+
   // v178 — Phomemo/D30 (ORGBRO X1): ESC/POS GS v 0, preto = bit 1
   function buildLabelPhomemo(canvas, opt) {
     const headDots = opt.headDots || 96;
@@ -163,13 +219,13 @@
   function isP31(){ const n=(device&&device.name||'').toUpperCase(); return n.includes('P31')||n.includes('POLONO'); }
 
   async function printCanvas(canvas, opt) {
-    const p31 = isP31();
-    forceNoResp = !p31;                                  // Phomemo/X1 = sem resposta
-    _notif = [];
-    const bytes = p31 ? buildLabel(canvas, opt || {}) : buildLabelPhomemo(canvas, opt || {});
-    const proto = p31 ? 'tspl' : 'phomemo';
-    try { await writeRaw(bytes); await sleep(400); await _report({ phase: 'print', ok: true, proto: proto, wrote: bytes.length, noResp: forceNoResp, chUuid: ch && ch.uuid, notif: _notif.slice(0,10) }); }
-    catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto: proto, wrote: bytes.length, notif: _notif.slice(0,10) }); throw e; }
+    const p31 = isP31(); _notif = [];
+    try {
+      if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
+      else { const pk = buildNiimbot(canvas, opt || {}); await sendNiimbot(pk); }
+      await sleep(500);
+      await _report({ phase: 'print', ok: true, proto: p31 ? 'tspl' : 'niimbot', chUuid: ch && ch.uuid, notif: _notif.slice(0, 12) });
+    } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto: p31 ? 'tspl' : 'niimbot', notif: _notif.slice(0, 12) }); throw e; }
   }
   async function printTest(opt) {
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
