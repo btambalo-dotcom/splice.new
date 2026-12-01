@@ -7182,6 +7182,19 @@ def map_view(map_id):
 
     return render_template("map_view.html", map_obj=mp, focus_record_id=focus_record_id)
 
+@app.route("/x1/<int:map_id>")
+@app.route("/m2/<int:map_id>")
+@login_required
+def map_view_fresh(map_id):
+    mp = CompanyMap.query.get_or_404(map_id)
+    ensure_map_access(mp)
+    focus_record_id = request.args.get("focus_record", type=int)
+    resp = make_response(render_template("map_view.html", map_obj=mp, focus_record_id=focus_record_id))
+    resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    return resp
+
 @app.route("/maps/<int:map_id>/delete", methods=["POST"])
 @login_required
 def delete_map(map_id):

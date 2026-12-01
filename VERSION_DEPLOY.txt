@@ -1,3 +1,4 @@
+SPLICER v187 - rota nova /x1/<id> sem cache (fura cache de HTML do iPad)
 SPLICER v186 - driver em caminho novo (prnx1.js/etq2.js) p/ furar cache do iPad
 SPLICER v185 - no-cache no mapa e nos JS (iPad pegava versao antiga)
 SPLICER v184 - ORGBRO X1 via protocolo MakeID/XeasyLa (framing 10FFFE + GS v0 coluna-major)
