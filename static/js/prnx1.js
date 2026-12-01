@@ -262,13 +262,15 @@
   function isP31(){ const n=(device&&device.name||'').toUpperCase(); return !n.includes('X1'); }  // tudo menos a X1 = TSPL (P31S)
 
   async function printCanvas(canvas, opt) {
-    const p31 = isP31(); _notif = [];
+    const x1 = isX1(); const p31 = isP31(); _notif = [];
+    const proto = x1 ? 'makeid' : (p31 ? 'tspl' : 'niimbot');
     try {
-      if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
+      if (x1) { await sendMakeID(buildMakeID(canvas, opt || {})); }
+      else if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
       else { await sendNiimbot(buildNiimbot(canvas, opt || {})); await sleep(1500); await sendNiimbot(buildNiimbotEnd()); }
       await sleep(600);
-      await _report({ phase: 'print', ok: true, proto: p31 ? 'tspl' : 'niimbot', chUuid: ch && ch.uuid, notif: _notif.slice(0, 12) });
-    } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto: p31 ? 'tspl' : 'niimbot', notif: _notif.slice(0, 12) }); throw e; }
+      await _report({ phase: 'print', ok: true, proto, chUuid: ch && ch.uuid, notif: _notif.slice(0, 12) });
+    } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto, notif: _notif.slice(0, 12) }); throw e; }
   }
   async function printTest(opt) {
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
