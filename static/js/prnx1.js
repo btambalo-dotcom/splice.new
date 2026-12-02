@@ -22,6 +22,8 @@
   ].map(B);
   const DPM = 8;                       // 203 dpi = 8 dots/mm
   let device = null, server = null, ch = null, withResp = false, notifyCh = null, keepTimer = null, forceNoResp = false, _notif = [];
+  // controle de fluxo (familia LuckPrinter S1): FF03 credita pacotes / define limite; FF01 responde
+  let _credits = 0, _payloadLimit = 192, _reply = null, _abort = null;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   function connected() { return !!(server && server.connected && ch); }
 
@@ -81,9 +83,17 @@
         await nc.startNotifications();
         const tag = (nc.uuid || '').replace(/-.*/, '').slice(-4).toUpperCase();
         nc.addEventListener('characteristicvaluechanged', (e) => {
-          const v = e.target.value; let h = '';
-          for (let i = 0; i < v.byteLength && i < 60; i++) h += ('0' + v.getUint8(i).toString(16)).slice(-2);
+          const v = e.target.value; const n = v.byteLength; let h = '';
+          for (let i = 0; i < n && i < 60; i++) h += ('0' + v.getUint8(i).toString(16)).slice(-2);
           _notif.push(tag + ':' + h);
+          if (tag === 'FF03' && n >= 2) {
+            const c = v.getUint8(0);
+            if (c === 0x01) _credits += v.getUint8(1);                       // +NN creditos
+            else if (c === 0x02 && n >= 3) _payloadLimit = v.getUint8(1) | (v.getUint8(2) << 8); // limite de payload
+          } else if (tag === 'FF01' && n >= 1) {
+            _reply = h;
+            if (v.getUint8(0) === 0xff) _abort = h;                          // resposta iniciando em FF = aborta
+          }
         });
       } catch (e) {}
     }
@@ -275,26 +285,80 @@
       await sleep(14);
     }
   }
+  // --- Familia LuckPrinter / Luck Jingle S1 (FF00/FF02 + controle de fluxo FF03) ---
+  function buildLuck(canvas, opt) {
+    const headDots = opt.headDots || 384;
+    // gira -90 => eixo longo corre no sentido do papel
+    const rot = document.createElement('canvas'); rot.width = canvas.height; rot.height = canvas.width;
+    const rx = rot.getContext('2d'); rx.translate(rot.width / 2, rot.height / 2); rx.rotate(-Math.PI / 2);
+    rx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    let w = rot.width, h = rot.height, src = rot;
+    if (w > headDots) { const sc = headDots / w; src = document.createElement('canvas'); src.width = headDots; src.height = Math.round(h * sc); const c = src.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, src.width, src.height); c.drawImage(rot, 0, 0, src.width, src.height); w = src.width; h = src.height; }
+    const Wbytes = Math.ceil(w / 8), W = Wbytes * 8, H = h;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const cc = cv.getContext('2d'); cc.fillStyle = '#fff'; cc.fillRect(0, 0, W, H); cc.drawImage(src, 0, 0);
+    const px = cc.getImageData(0, 0, W, H).data;
+    const bmp = [];
+    for (let y = 0; y < H; y++) for (let bx = 0; bx < Wbytes; bx++) {
+      let b = 0;
+      for (let bit = 0; bit < 8; bit++) {
+        const x = bx * 8 + bit; const i = (y * W + x) * 4; const a = px[i + 3];
+        const white = (a < 128) || (px[i + 2] >= 250 && px[i + 1] >= 250 && px[i] >= 250);
+        if (!white) b |= (0x80 >> bit);
+      }
+      bmp.push(b);
+    }
+    const density = (opt.density != null ? opt.density : 0x01);
+    const head = [
+      0x10,0xFF,0x10,0x00, density,          // densidade
+      0,0,0,0,0,0,0,0,0,0,0,0,                // acordar (12 nulls)
+      0x10,0xFF,0xF1,0x03,                    // iniciar impressao (DP_S1)
+      0x1D,0x76,0x30,0x00, Wbytes&0xFF,(Wbytes>>8)&0xFF, H&0xFF,(H>>8)&0xFF  // GS v 0
+    ];
+    const tail = [0x1B,0x4A,0x70, 0x10,0xFF,0xF1,0x45];  // avanco final + parar
+    return new Uint8Array(head.concat(bmp).concat(tail));
+  }
+  async function sendLuck(bytes) {
+    _abort = null; _reply = null;
+    const limit = Math.min(_payloadLimit || 192, 192);
+    for (let i = 0; i < bytes.length; i += limit) {
+      const part = bytes.slice(i, i + limit);
+      let waited = 0;
+      while (_credits <= 0 && waited < 500) { await sleep(20); waited += 20; }   // espera credito (sem travar)
+      try { await ch.writeValueWithResponse(part); }
+      catch (e) { try { await ch.writeValueWithoutResponse(part); } catch (e2) { throw e; } }
+      if (_credits > 0) _credits--;
+      if (_abort) throw new Error('impressora abortou: ' + _abort);
+      await sleep(8);
+    }
+    await sleep(400);
+  }
   function isX1(){ return (device && device.name || '').toUpperCase().includes('X1'); }
 
   function isP31(){ const n=(device&&device.name||'').toUpperCase(); return !n.includes('X1'); }  // tudo menos a X1 = TSPL (P31S)
 
   async function printCanvas(canvas, opt) {
     const x1 = isX1(); const p31 = isP31(); _notif = [];
-    // X1: mesma familia ff00/ff02 203dpi -> TSPL (como a P31S que ja funciona), com write-with-response
-    const useTspl = x1 ? (opt.x1proto !== 'makeid') : p31;
-    const proto = x1 ? (useTspl ? 'tspl-x1' : 'makeid') : (p31 ? 'tspl' : 'niimbot');
+    // X1: familia LuckPrinter S1 -> 'luck' com controle de fluxo (padrao). opt.x1proto pode forcar makeid/tspl.
+    const xp = x1 ? (opt.x1proto || 'luck') : null;
+    const proto = x1 ? xp : (p31 ? 'tspl' : 'niimbot');
     try {
-      if (x1 && !useTspl) { await sendMakeID(buildMakeID(canvas, opt || {})); }
-      else if (useTspl) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
+      if (x1 && xp === 'luck') {
+        _credits = 0; _payloadLimit = 192;
+        // primer: acorda a impressora e recebe creditos + limite de payload no FF03
+        try { await ch.writeValueWithResponse(new Uint8Array([0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa])); } catch (e) {}
+        await sleep(350);
+        await sendLuck(buildLuck(canvas, opt || {}));
+      }
+      else if (x1 && xp === 'makeid') { await sendMakeID(buildMakeID(canvas, opt || {})); }
+      else if (x1 && xp === 'tspl') { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
+      else if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
       else { await sendNiimbot(buildNiimbot(canvas, opt || {})); await sleep(1500); await sendNiimbot(buildNiimbotEnd()); }
       await sleep(600);
-      await _report({ phase: 'print', ok: true, proto, chUuid: ch && ch.uuid, notif: _notif.slice(0, 12) });
-    } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto, notif: _notif.slice(0, 12) }); throw e; }
+      await _report({ phase: 'print', ok: true, proto, chUuid: ch && ch.uuid, credits: _credits, plimit: _payloadLimit, reply: _reply, notif: _notif.slice(0, 12) });
+    } catch (e) { await _report({ phase: 'print', ok: false, err: String(e), proto, reply: _reply, notif: _notif.slice(0, 12) }); throw e; }
   }
   async function printTest(opt) {
-    // X1: so diagnostica (nao gasta etiqueta) ate acharmos o protocolo certo
-    if (isX1()) { await probe(); return; }
     const cv = document.createElement('canvas'); cv.width = 240; cv.height = 96;
     const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 240, 96);
     x.fillStyle = '#000'; x.font = 'bold 30px Arial'; x.textBaseline = 'middle'; x.textAlign = 'center';
