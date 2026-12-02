@@ -285,6 +285,28 @@
       await sleep(14);
     }
   }
+  // TSPL para a X1 (familia Luck Jingle) — DIRECTION 1, REFERENCE 0,0, BITMAP modo 0 (bit0=preto)
+  function buildLabelX1(canvas, opt) {
+    const headDots = opt.headDots || 96;
+    const rot = document.createElement('canvas'); rot.width = canvas.height; rot.height = canvas.width;
+    const rx = rot.getContext('2d'); rx.translate(rot.width / 2, rot.height / 2); rx.rotate(-Math.PI / 2);
+    rx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+    let w = rot.width, h = rot.height, cv = rot;
+    if (w > headDots) { const sc = headDots / w; cv = document.createElement('canvas'); cv.width = headDots; cv.height = Math.round(h * sc); const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(rot, 0, 0, cv.width, cv.height); w = cv.width; h = cv.height; }
+    const bpr = Math.ceil(w / 8), ctx = cv.getContext('2d'), px = ctx.getImageData(0, 0, w, h).data;
+    const data = new Uint8Array(bpr * h).fill(0xff);  // 1=branco; preto=0 (BITMAP modo 0)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, a = px[i + 3];
+      const lum = a < 128 ? 255 : px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+      if (lum < 128) data[y * bpr + (x >> 3)] &= ~(0x80 >> (x & 7));
+    }
+    const widthMm = Math.max(1, Math.round(bpr * 8 / DPM));
+    const lenMm = opt.lengthMm || Math.max(10, Math.round(h / DPM));
+    const gap = (opt.gapMm != null ? opt.gapMm : 2);
+    const dens = opt.density || 8;
+    const head = te.encode(`SIZE ${widthMm} mm,${lenMm} mm\r\nGAP ${gap} mm,0 mm\r\nDIRECTION 1,0\r\nREFERENCE 0,0\r\nDENSITY ${dens}\r\nSPEED 4\r\nCLS\r\nBITMAP 0,0,${bpr},${h},0,`);
+    return concat([head, data, te.encode('\r\nPRINT 1,1\r\n')]);
+  }
   // --- Familia LuckPrinter / Luck Jingle S1 (FF00/FF02 + controle de fluxo FF03) ---
   function buildLuck(canvas, opt) {
     const headDots = opt.headDots || 384;
@@ -339,19 +361,23 @@
 
   async function printCanvas(canvas, opt) {
     const x1 = isX1(); const p31 = isP31(); _notif = [];
-    // X1: familia LuckPrinter S1 -> 'luck' com controle de fluxo (padrao). opt.x1proto pode forcar makeid/tspl.
-    const xp = x1 ? (opt.x1proto || 'luck') : null;
-    const proto = x1 ? xp : (p31 ? 'tspl' : 'niimbot');
+    // X1: familia Luck Jingle -> TSPL + controle de fluxo (padrao). opt.x1proto pode forcar luck/makeid.
+    const xp = x1 ? (opt.x1proto || 'tspl') : null;
+    const proto = x1 ? ('x1-' + xp) : (p31 ? 'tspl' : 'niimbot');
     try {
-      if (x1 && xp === 'luck') {
+      if (x1 && xp === 'tspl') {
         _credits = 0; _payloadLimit = 192;
-        // primer: acorda a impressora e recebe creditos + limite de payload no FF03
+        try { await ch.writeValueWithResponse(new Uint8Array([0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa])); } catch (e) {}
+        await sleep(350);
+        await sendLuck(buildLabelX1(canvas, opt || {}));   // TSPL enviado com controle de fluxo
+      }
+      else if (x1 && xp === 'luck') {
+        _credits = 0; _payloadLimit = 192;
         try { await ch.writeValueWithResponse(new Uint8Array([0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa])); } catch (e) {}
         await sleep(350);
         await sendLuck(buildLuck(canvas, opt || {}));
       }
       else if (x1 && xp === 'makeid') { await sendMakeID(buildMakeID(canvas, opt || {})); }
-      else if (x1 && xp === 'tspl') { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
       else if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
       else { await sendNiimbot(buildNiimbot(canvas, opt || {})); await sleep(1500); await sendNiimbot(buildNiimbotEnd()); }
       await sleep(600);
