@@ -361,22 +361,14 @@
 
   async function printCanvas(canvas, opt) {
     const x1 = isX1(); const p31 = isP31(); _notif = [];
-    // X1: familia Luck Jingle -> TSPL + controle de fluxo (padrao). opt.x1proto pode forcar luck/makeid.
-    const xp = x1 ? (opt.x1proto || 'tspl') : null;
+    // X1: familia Luck Jingle. Padrao 'aiyin' (sequencia D11s) + controle de fluxo. opt.x1proto: tspl/luck/makeid.
+    const xp = x1 ? (opt.x1proto || 'aiyin') : null;
     const proto = x1 ? ('x1-' + xp) : (p31 ? 'tspl' : 'niimbot');
+    const primer = async () => { _credits = 0; _payloadLimit = 192; try { await ch.writeValueWithResponse(new Uint8Array([0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa])); } catch (e) {} await sleep(350); };
     try {
-      if (x1 && xp === 'tspl') {
-        _credits = 0; _payloadLimit = 192;
-        try { await ch.writeValueWithResponse(new Uint8Array([0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa])); } catch (e) {}
-        await sleep(350);
-        await sendLuck(buildLabelX1(canvas, opt || {}));   // TSPL enviado com controle de fluxo
-      }
-      else if (x1 && xp === 'luck') {
-        _credits = 0; _payloadLimit = 192;
-        try { await ch.writeValueWithResponse(new Uint8Array([0x55,0x55,0xdc,0x01,0xff,0xdc,0xaa,0xaa])); } catch (e) {}
-        await sleep(350);
-        await sendLuck(buildLuck(canvas, opt || {}));
-      }
+      if (x1 && xp === 'aiyin') { await primer(); await sendLuck(buildMakeID(canvas, opt || {})); }   // D11s + controle de fluxo
+      else if (x1 && xp === 'tspl') { await primer(); await sendLuck(buildLabelX1(canvas, opt || {})); }
+      else if (x1 && xp === 'luck') { await primer(); await sendLuck(buildLuck(canvas, opt || {})); }
       else if (x1 && xp === 'makeid') { await sendMakeID(buildMakeID(canvas, opt || {})); }
       else if (p31) { forceNoResp = false; await writeRaw(buildLabel(canvas, opt || {})); }
       else { await sendNiimbot(buildNiimbot(canvas, opt || {})); await sleep(1500); await sendNiimbot(buildNiimbotEnd()); }
