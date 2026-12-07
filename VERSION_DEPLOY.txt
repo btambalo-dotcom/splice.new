@@ -1,3 +1,4 @@
+SPLICER v199 - CORRIGE bug: fibraflags.js estava em bloco Jinja diferente do set FFLAG_ON (nunca carregava). Gatilho por is_admin.
 SPLICER v198 - marcador de versao no mapa p/ diagnostico de cache
 SPLICER v197 - service worker rede-primeiro (fim do cache velho de tela/JS)
 SPLICER v196 - redeploy do religamento do FFLAG (v195 nao pegou no Render)
