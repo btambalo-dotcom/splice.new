@@ -1,3 +1,4 @@
+SPLICER v195 - religado marcador de fibra errada (OTEs a arrumar) p/ admin
 SPLICER v194 - X1 sequencia D11s (AiYin) + controle de fluxo (dialeto de etiquetadora de bolso 12mm)
 SPLICER v193 - X1 TSPL + controle de fluxo (combinacao certa p/ familia Luck Jingle ff00/ff02)
 SPLICER v192 - X1 protocolo LuckPrinter S1 com controle de fluxo (creditos FF03 + limite 192 + primer)
