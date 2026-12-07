@@ -1,3 +1,4 @@
+SPLICER v200 - corrige flag 67P porta 3 para fibra 15 (era 14, erro de analise); verificacao das 11 fibras concluida
 SPLICER v199 - CORRIGE bug: fibraflags.js estava em bloco Jinja diferente do set FFLAG_ON (nunca carregava). Gatilho por is_admin.
 SPLICER v198 - marcador de versao no mapa p/ diagnostico de cache
 SPLICER v197 - service worker rede-primeiro (fim do cache velho de tela/JS)

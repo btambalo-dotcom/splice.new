@@ -1438,6 +1438,16 @@ with app.app_context():
         db.session.add(User(username="admin", password="admin", is_admin=True, splicer_name="ADMIN"))
         db.session.commit()
 
+    # v200 — correção pontual idempotente: 67P porta 3 = fibra 15 (tabela 07.07.09),
+    # a flag tinha "certo 14" por erro de análise. Só age se achar o valor errado.
+    try:
+        for _ff in FiberFlag.query.all():
+            if _ff.note and "67P 3" in _ff.note and "certo 14" in _ff.note:
+                _ff.note = _ff.note.replace("certo 14", "certo 15")
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+
     # migração simples de colunas (funciona tanto em SQLite quanto em Postgres)
     def ensure(table, col, typ):
         """Garante que uma coluna exista na tabela informada."""
