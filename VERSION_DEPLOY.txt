@@ -1,3 +1,4 @@
+SPLICER v197 - service worker rede-primeiro (fim do cache velho de tela/JS)
 SPLICER v196 - redeploy do religamento do FFLAG (v195 nao pegou no Render)
 SPLICER v195 - religado marcador de fibra errada (OTEs a arrumar) p/ admin
 SPLICER v194 - X1 sequencia D11s (AiYin) + controle de fluxo (dialeto de etiquetadora de bolso 12mm)

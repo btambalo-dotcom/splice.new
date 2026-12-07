@@ -1,8 +1,8 @@
-/* SPLICER service worker — etapa 1
-   - Guarda só arquivos estáticos (ícones, CSS, JS) para abrir rápido.
-   - Páginas do sistema sempre vêm da internet (dados sempre atualizados).
-   - Sem sinal: mostra a página /static/offline.html. */
-const CACHE = 'splicer-static-v1';
+/* SPLICER service worker — etapa 2
+   - Online: SEMPRE busca da rede (tela e arquivos), para nunca servir versão velha.
+   - Guarda cópia dos estáticos só para funcionar sem sinal.
+   - Sem sinal: página /static/offline.html (navegação) ou cópia guardada (estáticos). */
+const CACHE = 'splicer-static-v2';
 const PRECACHE = [
   '/static/offline.html',
   '/static/icons/icon-192.png',
@@ -27,24 +27,22 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;               // envios (POST) nunca passam pelo cache
+  if (req.method !== 'GET') return;                 // envios (POST) nunca passam pelo cache
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
 
-  // Páginas: sempre da internet; sem sinal -> página offline
+  // Navegação (páginas): sempre rede; sem sinal -> página offline
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(() => caches.match('/static/offline.html')));
     return;
   }
 
-  // Arquivos estáticos (menos fotos enviadas): cache primeiro, atualiza em segundo plano
+  // Estáticos (menos fotos enviadas): REDE PRIMEIRO; guarda cópia; sem sinal usa a cópia
   if (url.pathname.startsWith('/static/') && !url.pathname.startsWith('/static/uploads/')) {
     e.respondWith(
-      caches.open(CACHE).then(async (cache) => {
-        const hit = await cache.match(req);
-        const net = fetch(req).then((res) => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
-        return hit || net;
-      })
+      fetch(req)
+        .then((res) => { if (res && res.ok) { const c = res.clone(); caches.open(CACHE).then((cache) => cache.put(req, c)); } return res; })
+        .catch(() => caches.match(req))
     );
   }
 });
