@@ -8264,6 +8264,49 @@ def api_add_record_to_map(map_id):
     return jsonify({"ok": True, "id": rec.id})
 
 
+@app.route("/api/admin/import-fdh6", methods=["GET"])
+@admin_required
+def api_admin_import_fdh6():
+    """Importação pontual (idempotente) do mapa SBNG_007_FDH_06 para FIBER FORCE.
+    Cria o mapa se não existir e lança os pins do data_fdh6.json (pula os já existentes)."""
+    import os as _os, json as _json
+    proj = Project.query.filter(Project.company == "FIBER FORCE").order_by(Project.id).first()
+    if not proj:
+        return jsonify({"ok": False, "error": "Projeto FIBER FORCE não encontrado"})
+    map_name = "SBNG_007_FDH_06"
+    mp = CompanyMap.query.filter_by(company=proj.company, name=map_name, project_id=proj.id).first()
+    created_map = False
+    if not mp:
+        mp = CompanyMap(company=proj.company, name=map_name, project_id=proj.id, photo_create_enabled=True)
+        db.session.add(mp); db.session.commit(); created_map = True
+    path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "data_fdh6.json")
+    try:
+        items = _json.load(open(path, encoding="utf-8"))
+    except Exception as e:
+        return jsonify({"ok": False, "error": "data_fdh6.json: " + str(e), "map_id": mp.id})
+    criados, pulados = 0, 0
+    for it in items:
+        dev = (it.get("device") or "").strip()
+        if not dev:
+            continue
+        ex = Record.query.filter(
+            Record.map == mp.name, Record.company == mp.company,
+            _dev_norm_sql(Record.device) == _dev_norm(dev),
+            Record.project_id == mp.project_id).first()
+        if ex:
+            pulados += 1; continue
+        db.session.add(Record(map=mp.name, company=mp.company, project_id=mp.project_id,
+            device=dev, type=None, splices=0, splicer="", created_date=None,
+            latitude=float(it["lat"]), longitude=float(it["lng"]),
+            device_info=(it.get("device_info") or None)))
+        criados += 1
+    db.session.commit()
+    total = Record.query.filter(Record.map == mp.name, Record.company == mp.company,
+                                Record.project_id == mp.project_id).count()
+    return jsonify({"ok": True, "map_id": mp.id, "map_name": mp.name, "map_criado": created_map,
+                    "pins_criados": criados, "pins_pulados": pulados, "total_no_mapa": total})
+
+
 
 
 

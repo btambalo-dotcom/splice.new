@@ -1,0 +1,938 @@
+[
+ {
+  "device": "OLT07_88P_SBNGFL",
+  "lat": 27.511577,
+  "lng": -81.488101,
+  "device_info": "1x8 | 2327 PASCO DR | OLT fibra 88",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_1S_SBNGFL",
+  "lat": 27.513307,
+  "lng": -81.489571,
+  "device_info": "1x4 | 1811 PALM ST | entra 88P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_2S_SBNGFL",
+  "lat": 27.513307,
+  "lng": -81.489571,
+  "device_info": "1x4 | 1811 PALM ST | entra 88P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_3S_SBNGFL",
+  "lat": 27.512529,
+  "lng": -81.489544,
+  "device_info": "1x4 | 1711 PALM ST | entra 88P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_4S_SBNGFL",
+  "lat": 27.512529,
+  "lng": -81.489544,
+  "device_info": "1x4 | 1711 PALM ST | entra 88P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_5S_SBNGFL",
+  "lat": 27.511687,
+  "lng": -81.489519,
+  "device_info": "1x4 | 1603 PALM ST | entra 88P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_6S_SBNGFL",
+  "lat": 27.511687,
+  "lng": -81.489519,
+  "device_info": "1x4 | 1603 PALM ST | entra 88P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_7S_SBNGFL",
+  "lat": 27.511588,
+  "lng": -81.487712,
+  "device_info": "1x4 | 2419 PASCO DR | entra 88P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_88P_8S_SBNGFL",
+  "lat": 27.511588,
+  "lng": -81.487712,
+  "device_info": "1x4 | 2419 PASCO DR | entra 88P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_SBNGFL",
+  "lat": 27.511596,
+  "lng": -81.487334,
+  "device_info": "1x8 | 2203 PASCO DR | OLT fibra 89",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_1S_SBNGFL",
+  "lat": 27.513333,
+  "lng": -81.488641,
+  "device_info": "1x4 | 1811 RIDGE ST | entra 89P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_2S_SBNGFL",
+  "lat": 27.512545,
+  "lng": -81.48861,
+  "device_info": "1x4 | 1711 RIDGE ST | entra 89P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_3S_SBNGFL",
+  "lat": 27.512545,
+  "lng": -81.48861,
+  "device_info": "1x4 | 1711 RIDGE ST | entra 89P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_4S_SBNGFL",
+  "lat": 27.511587,
+  "lng": -81.48775,
+  "device_info": "1x4 | 2410 PASCO DR | entra 89P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_89P_5S_SBNGFL",
+  "lat": 27.511587,
+  "lng": -81.48775,
+  "device_info": "1x4 | 2410 PASCO DR | entra 89P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_89P_6S_SBNGFL",
+  "lat": 27.513361,
+  "lng": -81.487717,
+  "device_info": "1x4 | 1811 PROSPECT ST | entra 89P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_7S_SBNGFL",
+  "lat": 27.512572,
+  "lng": -81.487682,
+  "device_info": "1x4 | 1711 PROSPECT ST | entra 89P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_89P_8S_SBNGFL",
+  "lat": 27.512572,
+  "lng": -81.487682,
+  "device_info": "1x4 | 1711 PROSPECT ST | entra 89P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_SBNGFL",
+  "lat": 27.511596,
+  "lng": -81.487334,
+  "device_info": "1x8 | 2203 PASCO DR | OLT fibra 90",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_1S_SBNGFL",
+  "lat": 27.511702,
+  "lng": -81.487724,
+  "device_info": "1x4 | S 2310 PASCO DR | entra 90P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_2S_SBNGFL",
+  "lat": 27.511702,
+  "lng": -81.487724,
+  "device_info": "1x4 | S 2310 PASCO DR | entra 90P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_3S_SBNGFL",
+  "lat": 27.51159,
+  "lng": -81.48764,
+  "device_info": "1x4 | 2227 PASCO DR | entra 90P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_4S_SBNGFL",
+  "lat": 27.513386,
+  "lng": -81.486792,
+  "device_info": "1x4 | 1811 HOMESTEAD ST | entra 90P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_5S_SBNGFL",
+  "lat": 27.512592,
+  "lng": -81.486761,
+  "device_info": "1x4 | 1711 HOMESTEAD ST | entra 90P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_6S_SBNGFL",
+  "lat": 27.512592,
+  "lng": -81.486761,
+  "device_info": "1x4 | 1711 HOMESTEAD ST | entra 90P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_7S_SBNGFL",
+  "lat": 27.511799,
+  "lng": -81.486729,
+  "device_info": "1x4 | 1611 HOMESTEAD ST | entra 90P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_90P_8S_SBNGFL",
+  "lat": 27.511799,
+  "lng": -81.486729,
+  "device_info": "1x4 | 1611 HOMESTEAD ST | entra 90P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_SBNGFL",
+  "lat": 27.512828,
+  "lng": -81.483393,
+  "device_info": "1x8 | 1827 PASCO DR | OLT fibra 91",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_1S_SBNGFL",
+  "lat": 27.513454,
+  "lng": -81.483747,
+  "device_info": "1x4 | 1902 BEACH DR | entra 91P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_2S_SBNGFL",
+  "lat": 27.513454,
+  "lng": -81.483747,
+  "device_info": "1x4 | 1902 BEACH DR | entra 91P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_3S_SBNGFL",
+  "lat": 27.51342,
+  "lng": -81.485041,
+  "device_info": "1x4 | 2010 BEACH DR | entra 91P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_4S_SBNGFL",
+  "lat": 27.51342,
+  "lng": -81.485041,
+  "device_info": "1x4 | 2010 BEACH DR | entra 91P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_5S_SBNGFL",
+  "lat": 27.512717,
+  "lng": -81.485828,
+  "device_info": "1x4 | 1727 EVERGREEN ST | entra 91P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_6S_SBNGFL",
+  "lat": 27.512717,
+  "lng": -81.485828,
+  "device_info": "1x4 | 1727 EVERGREEN ST | entra 91P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_7S_SBNGFL",
+  "lat": 27.511812,
+  "lng": -81.485796,
+  "device_info": "1x4 | 1611 EVERGREEN ST | entra 91P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_91P_8S_SBNGFL",
+  "lat": 27.511812,
+  "lng": -81.485796,
+  "device_info": "1x4 | 1611 EVERGREEN ST | entra 91P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_SBNGFL",
+  "lat": 27.512828,
+  "lng": -81.483393,
+  "device_info": "1x8 | 1827 PASCO DR | OLT fibra 92",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_1S_SBNGFL",
+  "lat": 27.51162,
+  "lng": -81.485857,
+  "device_info": "1x4 | 2103 PASCO DR | entra 92P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_2S_SBNGFL",
+  "lat": 27.51162,
+  "lng": -81.485857,
+  "device_info": "1x4 | 2103 PASCO DR | entra 92P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_3S_SBNGFL",
+  "lat": 27.511691,
+  "lng": -81.484687,
+  "device_info": "1x4 | 1951 PASCO DR | entra 92P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_4S_SBNGFL",
+  "lat": 27.511691,
+  "lng": -81.484687,
+  "device_info": "1x4 | 1951 PASCO DR | entra 92P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_5S_SBNGFL",
+  "lat": 27.511691,
+  "lng": -81.484687,
+  "device_info": "1x4 | 1951 PASCO DR | entra 92P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_6S_SBNGFL",
+  "lat": 27.512284,
+  "lng": -81.484001,
+  "device_info": "1x4 | 1919 PASCO DR | entra 92P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_7S_SBNGFL",
+  "lat": 27.512284,
+  "lng": -81.484001,
+  "device_info": "1x4 | 1919 PASCO DR | entra 92P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_92P_8S_SBNGFL",
+  "lat": 27.512284,
+  "lng": -81.484001,
+  "device_info": "1x4 | 1919 PASCO DR | entra 92P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_SBNGFL",
+  "lat": 27.515097,
+  "lng": -81.481644,
+  "device_info": "1x8 | 1800 EASTVIEW RD | OLT fibra 93",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_1S_SBNGFL",
+  "lat": 27.51291,
+  "lng": -81.4833,
+  "device_info": "1x4 | 1811 PASCO DR | entra 93P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_2S_SBNGFL",
+  "lat": 27.513728,
+  "lng": -81.482387,
+  "device_info": "1x4 | 1711 PASCO DR | entra 93P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_3S_SBNGFL",
+  "lat": 27.513728,
+  "lng": -81.482387,
+  "device_info": "1x4 | 1711 PASCO DR | entra 93P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_4S_SBNGFL",
+  "lat": 27.514137,
+  "lng": -81.488748,
+  "device_info": "1x4 | 2410 JACKSON HEIGHTS DR | entra 93P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_5S_SBNGFL",
+  "lat": 27.514165,
+  "lng": -81.487912,
+  "device_info": "1x4 | 2320 JACKSON HEIGHTS DR | entra 93P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_6S_SBNGFL",
+  "lat": 27.514165,
+  "lng": -81.487912,
+  "device_info": "1x4 | 2320 JACKSON HEIGHTS DR | entra 93P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_7S_SBNGFL",
+  "lat": 27.514229,
+  "lng": -81.48588,
+  "device_info": "1x4 | 2100 JACKSON HEIGHTS DR | entra 93P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_93P_8S_SBNGFL",
+  "lat": 27.514229,
+  "lng": -81.48588,
+  "device_info": "1x4 | 2100 JACKSON HEIGHTS DR | entra 93P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_SBNGFL",
+  "lat": 27.515097,
+  "lng": -81.481644,
+  "device_info": "1x8 | 1800 EASTVIEW RD | OLT fibra 94",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_1S_SBNGFL",
+  "lat": 27.514256,
+  "lng": -81.484951,
+  "device_info": "1x4 | 2010 JACKSON HEIGHTS DR | entra 94P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_2S_SBNGFL",
+  "lat": 27.514256,
+  "lng": -81.484951,
+  "device_info": "1x4 | 2010 JACKSON HEIGHTS DR | entra 94P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_3S_SBNGFL",
+  "lat": 27.514256,
+  "lng": -81.484951,
+  "device_info": "1x4 | 2010 JACKSON HEIGHTS DR | entra 94P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_4S_SBNGFL",
+  "lat": 27.514307,
+  "lng": -81.483314,
+  "device_info": "1x4 | 1830 JACKSON HEIGHTS DR | entra 94P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_5S_SBNGFL",
+  "lat": 27.514307,
+  "lng": -81.483314,
+  "device_info": "1x4 | 1830 JACKSON HEIGHTS DR | entra 94P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_6S_SBNGFL",
+  "lat": 27.514214,
+  "lng": -81.482301,
+  "device_info": "1x4 | 1720 JACKSON HEIGHTS DR | entra 94P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_7S_SBNGFL",
+  "lat": 27.514214,
+  "lng": -81.482301,
+  "device_info": "1x4 | 1720 JACKSON HEIGHTS DR | entra 94P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_94P_8S_SBNGFL",
+  "lat": 27.514163,
+  "lng": -81.482215,
+  "device_info": "1x4 | 1710 JACKSON HEIGHTS DR | entra 94P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_SBNGFL",
+  "lat": 27.509714,
+  "lng": -81.489645,
+  "device_info": "1x8 | 2400 PINEWOOD BLVD | OLT fibra 95",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_1S_SBNGFL",
+  "lat": 27.509505,
+  "lng": -81.486264,
+  "device_info": "1x4 | 2728 PINEWOOD BLVD | entra 95P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_2S_SBNGFL",
+  "lat": 27.509505,
+  "lng": -81.486264,
+  "device_info": "1x4 | 2728 PINEWOOD BLVD | entra 95P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_3S_SBNGFL",
+  "lat": 27.508731,
+  "lng": -81.487092,
+  "device_info": "1x4 | 2634 PINEWOOD BLVD | entra 95P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_4S_SBNGFL",
+  "lat": 27.508731,
+  "lng": -81.487092,
+  "device_info": "1x4 | 2634 PINEWOOD BLVD | entra 95P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_5S_SBNGFL",
+  "lat": 27.508702,
+  "lng": -81.488414,
+  "device_info": "1x4 | 2540 PINEWOOD BLVD | entra 95P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_6S_SBNGFL",
+  "lat": 27.508702,
+  "lng": -81.488414,
+  "device_info": "1x4 | 2540 PINEWOOD BLVD | entra 95P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_7S_SBNGFL",
+  "lat": 27.508697,
+  "lng": -81.488752,
+  "device_info": "1x4 | 2516 PINEWOOD BLVD | entra 95P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_95P_8S_SBNGFL",
+  "lat": 27.508697,
+  "lng": -81.488752,
+  "device_info": "1x4 | 2516 PINEWOOD BLVD | entra 95P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_SBNGFL",
+  "lat": 27.509714,
+  "lng": -81.489645,
+  "device_info": "1x8 | 2400 PINEWOOD BLVD | OLT fibra 96",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_1S_SBNGFL",
+  "lat": 27.5095,
+  "lng": -81.489646,
+  "device_info": "1x4 | 2410 PINEWOOD BLVD | entra 96P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_2S_SBNGFL",
+  "lat": 27.5095,
+  "lng": -81.489646,
+  "device_info": "1x4 | 2410 PINEWOOD BLVD | entra 96P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_3S_SBNGFL",
+  "lat": 27.509758,
+  "lng": -81.487432,
+  "device_info": "1x4 | 2202 JACKSON DR | entra 96P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_4S_SBNGFL",
+  "lat": 27.509758,
+  "lng": -81.487432,
+  "device_info": "1x4 | 2202 JACKSON DR | entra 96P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_5S_SBNGFL",
+  "lat": 27.509752,
+  "lng": -81.487815,
+  "device_info": "1x4 | 2238 JACKSON DR | entra 96P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_6S_SBNGFL",
+  "lat": 27.509752,
+  "lng": -81.487815,
+  "device_info": "1x4 | 2238 JACKSON DR | entra 96P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_7S_SBNGFL",
+  "lat": 27.509733,
+  "lng": -81.488687,
+  "device_info": "1x4 | 2320 JACKSON DR | entra 96P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_96P_8S_SBNGFL",
+  "lat": 27.509733,
+  "lng": -81.488687,
+  "device_info": "1x4 | 2320 JACKSON DR | entra 96P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_SBNGFL",
+  "lat": 27.511488,
+  "lng": -81.48263,
+  "device_info": "1x8 | 3620 LAKEVIEW DR | OLT fibra 97",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_1S_SBNGFL",
+  "lat": 27.51076,
+  "lng": -81.489213,
+  "device_info": "1x4 | 2312 PINEWOOD BLVD | entra 97P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_2S_SBNGFL",
+  "lat": 27.51076,
+  "lng": -81.489213,
+  "device_info": "1x4 | 2312 PINEWOOD BLVD | entra 97P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_3S_SBNGFL",
+  "lat": 27.510792,
+  "lng": -81.488165,
+  "device_info": "1x4 | 2242 PINEWOOD BLVD | entra 97P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_4S_SBNGFL",
+  "lat": 27.510792,
+  "lng": -81.488165,
+  "device_info": "1x4 | 2242 PINEWOOD BLVD | entra 97P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_5S_SBNGFL",
+  "lat": 27.510799,
+  "lng": -81.487692,
+  "device_info": "1x4 | 2210 PINEWOOD BLVD | entra 97P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_6S_SBNGFL",
+  "lat": 27.510799,
+  "lng": -81.487692,
+  "device_info": "1x4 | 2210 PINEWOOD BLVD | entra 97P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_7S_SBNGFL",
+  "lat": 27.510821,
+  "lng": -81.486303,
+  "device_info": "1x4 | 2116 PINEWOOD BLVD | entra 97P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_97P_8S_SBNGFL",
+  "lat": 27.510821,
+  "lng": -81.486303,
+  "device_info": "1x4 | 2116 PINEWOOD BLVD | entra 97P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_SBNGFL",
+  "lat": 27.511488,
+  "lng": -81.48263,
+  "device_info": "1x8 | 3620 LAKEVIEW DR | OLT fibra 98",
+  "tipo": "1x8",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_1S_SBNGFL",
+  "lat": 27.510781,
+  "lng": -81.486052,
+  "device_info": "1x4 | 2100 PINEWOOD BLVD | entra 98P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_2S_SBNGFL",
+  "lat": 27.510781,
+  "lng": -81.486052,
+  "device_info": "1x4 | 2100 PINEWOOD BLVD | entra 98P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_3S_SBNGFL",
+  "lat": 27.508741,
+  "lng": -81.48471,
+  "device_info": "1x4 | 3740 LAKEVIEW DR | entra 98P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_4S_SBNGFL",
+  "lat": 27.508741,
+  "lng": -81.48471,
+  "device_info": "1x4 | 3740 LAKEVIEW DR | entra 98P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_5S_SBNGFL",
+  "lat": 27.509237,
+  "lng": -81.484639,
+  "device_info": "1x4 | 3720 LAKEVIEW DR | entra 98P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_6S_SBNGFL",
+  "lat": 27.509237,
+  "lng": -81.484639,
+  "device_info": "1x4 | 3720 LAKEVIEW DR | entra 98P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_98P_7S_SBNGFL",
+  "lat": 27.510779,
+  "lng": -81.483168,
+  "device_info": "1x4 | 3651 LAKEVIEW DR | entra 98P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_98P_8S_SBNGFL",
+  "lat": 27.510779,
+  "lng": -81.483168,
+  "device_info": "1x4 | 3651 LAKEVIEW DR | entra 98P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_99P_SBNGFL",
+  "lat": 27.51505,
+  "lng": -81.48175,
+  "device_info": "1x8 | 1824 SEBRING PKWY | OLT fibra 99",
+  "tipo": "1x8",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_99P_1S_SBNGFL",
+  "lat": 27.51188,
+  "lng": -81.482186,
+  "device_info": "1x4 | 3600 LAKEVIEW DR | entra 99P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_2S_SBNGFL",
+  "lat": 27.51188,
+  "lng": -81.482186,
+  "device_info": "1x4 | 3600 LAKEVIEW DR | entra 99P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_3S_SBNGFL",
+  "lat": 27.51188,
+  "lng": -81.482186,
+  "device_info": "1x4 | 3600 LAKEVIEW DR | entra 99P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_4S_SBNGFL",
+  "lat": 27.513362,
+  "lng": -81.480482,
+  "device_info": "1x4 | 3540 LAKEVIEW DR | entra 99P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_5S_SBNGFL",
+  "lat": 27.513362,
+  "lng": -81.480482,
+  "device_info": "1x4 | 3540 LAKEVIEW DR | entra 99P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_6S_SBNGFL",
+  "lat": 27.513412,
+  "lng": -81.4804,
+  "device_info": "1x4 | 3530 LAKEVIEW DR | entra 99P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_7S_SBNGFL",
+  "lat": 27.513412,
+  "lng": -81.4804,
+  "device_info": "1x4 | 3530 LAKEVIEW DR | entra 99P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_99P_8S_SBNGFL",
+  "lat": 27.513776,
+  "lng": -81.479491,
+  "device_info": "1x4 | S 3500 LAKEVIEW DR | entra 99P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_100P_SBNGFL",
+  "lat": 27.51505,
+  "lng": -81.48175,
+  "device_info": "1x8 | 1824 SEBRING PKWY | OLT fibra 100",
+  "tipo": "1x8",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_100P_1S_SBNGFL",
+  "lat": 27.513776,
+  "lng": -81.479491,
+  "device_info": "1x4 | S 3500 LAKEVIEW DR | entra 100P-1 | drop 1-4",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_100P_2S_SBNGFL",
+  "lat": 27.513776,
+  "lng": -81.479491,
+  "device_info": "1x4 | S 3500 LAKEVIEW DR | entra 100P-2 | drop 5-8",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_100P_3S_SBNGFL",
+  "lat": 27.514132,
+  "lng": -81.48067,
+  "device_info": "1x4 | 1825 SANDRA BLVD | entra 100P-3 | drop 9-12",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_100P_4S_SBNGFL",
+  "lat": 27.514132,
+  "lng": -81.48067,
+  "device_info": "1x4 | 1825 SANDRA BLVD | entra 100P-4 | drop 13-16",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_100P_5S_SBNGFL",
+  "lat": 27.514132,
+  "lng": -81.48067,
+  "device_info": "1x4 | 1825 SANDRA BLVD | entra 100P-5 | drop 17-20",
+  "tipo": "1x4",
+  "precisao": "endereco"
+ },
+ {
+  "device": "OLT07_100P_6S_SBNGFL",
+  "lat": 27.51515,
+  "lng": -81.48145,
+  "device_info": "1x4 | 1849 SEBRING PKWY | entra 100P-6 | drop 21-24",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_100P_7S_SBNGFL",
+  "lat": 27.51515,
+  "lng": -81.48145,
+  "device_info": "1x4 | 1849 SEBRING PKWY | entra 100P-7 | drop 25-28",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ },
+ {
+  "device": "OLT07_100P_8S_SBNGFL",
+  "lat": 27.51515,
+  "lng": -81.48145,
+  "device_info": "1x4 | 1849 SEBRING PKWY | entra 100P-8 | drop 29-32",
+  "tipo": "1x4",
+  "precisao": "aproximado"
+ }
+]
