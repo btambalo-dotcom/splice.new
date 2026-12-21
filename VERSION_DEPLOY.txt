@@ -1,3 +1,4 @@
+SPLICER v203 - guarda do import FDH_06 so quando mapa vazio (nao readiciona pin apagado)
 SPLICER v202 - importacao do FDH_06 no startup (idempotente), sem depender de navegador
 SPLICER v201 - importacao mapa SBNG_007_FDH_06 (FIBER FORCE) + 117 pins
 SPLICER v200 - corrige flag 67P porta 3 para fibra 15 (era 14, erro de analise); verificacao das 11 fibras concluida

@@ -1456,7 +1456,7 @@ with app.app_context():
             _mp6 = CompanyMap.query.filter_by(company=_proj6.company, name="SBNG_007_FDH_06", project_id=_proj6.id).first()
             _n6 = Record.query.filter(Record.map == "SBNG_007_FDH_06", Record.company == _proj6.company,
                                       Record.project_id == _proj6.id).count() if _mp6 else 0
-            if (_mp6 is None) or (_n6 < 117):
+            if (_mp6 is None) or (_n6 == 0):
                 if _mp6 is None:
                     _mp6 = CompanyMap(company=_proj6.company, name="SBNG_007_FDH_06",
                                       project_id=_proj6.id, photo_create_enabled=True)
