@@ -1448,6 +1448,37 @@ with app.app_context():
     except Exception:
         db.session.rollback()
 
+    # v201 — importação pontual do mapa SBNG_007_FDH_06 (FIBER FORCE), idempotente.
+    # Cria o mapa se faltar e lança os pins do data_fdh6.json ainda não lançados.
+    try:
+        _proj6 = Project.query.filter(Project.company == "FIBER FORCE").order_by(Project.id).first()
+        if _proj6:
+            _mp6 = CompanyMap.query.filter_by(company=_proj6.company, name="SBNG_007_FDH_06", project_id=_proj6.id).first()
+            _n6 = Record.query.filter(Record.map == "SBNG_007_FDH_06", Record.company == _proj6.company,
+                                      Record.project_id == _proj6.id).count() if _mp6 else 0
+            if (_mp6 is None) or (_n6 < 117):
+                if _mp6 is None:
+                    _mp6 = CompanyMap(company=_proj6.company, name="SBNG_007_FDH_06",
+                                      project_id=_proj6.id, photo_create_enabled=True)
+                    db.session.add(_mp6); db.session.commit()
+                _p6 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_fdh6.json")
+                for _it in json.load(open(_p6, encoding="utf-8")):
+                    _dev = (_it.get("device") or "").strip()
+                    if not _dev:
+                        continue
+                    _ex = Record.query.filter(Record.map == _mp6.name, Record.company == _mp6.company,
+                            _dev_norm_sql(Record.device) == _dev_norm(_dev),
+                            Record.project_id == _mp6.project_id).first()
+                    if _ex:
+                        continue
+                    db.session.add(Record(map=_mp6.name, company=_mp6.company, project_id=_mp6.project_id,
+                        device=_dev, type=None, splices=0, splicer="", created_date=None,
+                        latitude=float(_it["lat"]), longitude=float(_it["lng"]),
+                        device_info=(_it.get("device_info") or None)))
+                db.session.commit()
+    except Exception:
+        db.session.rollback()
+
     # migração simples de colunas (funciona tanto em SQLite quanto em Postgres)
     def ensure(table, col, typ):
         """Garante que uma coluna exista na tabela informada."""
