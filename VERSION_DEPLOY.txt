@@ -1,3 +1,4 @@
+v204 2026-12-22T03:00:38Z — FDH_06: mapa SBNG_007_FDH_06 em LUMUS (proj 9), 59 caixas agrupadas c/ cabo+fibra fisica (formato FDH_07); remove endpoint import-fdh6 obsoleto
 SPLICER v203 - guarda do import FDH_06 so quando mapa vazio (nao readiciona pin apagado)
 SPLICER v202 - importacao do FDH_06 no startup (idempotente), sem depender de navegador
 SPLICER v201 - importacao mapa SBNG_007_FDH_06 (FIBER FORCE) + 117 pins

@@ -1448,36 +1448,44 @@ with app.app_context():
     except Exception:
         db.session.rollback()
 
-    # v201 — importação pontual do mapa SBNG_007_FDH_06 (FIBER FORCE), idempotente.
-    # Cria o mapa se faltar e lança os pins do data_fdh6.json ainda não lançados.
+    # v204 — importação pontual do mapa SBNG_007_FDH_06 no projeto LUMUS (id=9,
+    # company FIBER FORCE), idempotente e agrupada por caixa (formato igual ao FDH_07).
+    # Cria o mapa se faltar e lança apenas os pins do data_fdh6.json ainda não lançados.
     try:
-        _proj6 = Project.query.filter(Project.company == "FIBER FORCE").order_by(Project.id).first()
-        if _proj6:
-            _mp6 = CompanyMap.query.filter_by(company=_proj6.company, name="SBNG_007_FDH_06", project_id=_proj6.id).first()
-            _n6 = Record.query.filter(Record.map == "SBNG_007_FDH_06", Record.company == _proj6.company,
-                                      Record.project_id == _proj6.id).count() if _mp6 else 0
-            if (_mp6 is None) or (_n6 == 0):
-                if _mp6 is None:
-                    _mp6 = CompanyMap(company=_proj6.company, name="SBNG_007_FDH_06",
-                                      project_id=_proj6.id, photo_create_enabled=True)
-                    db.session.add(_mp6); db.session.commit()
-                _p6 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_fdh6.json")
-                for _it in json.load(open(_p6, encoding="utf-8")):
-                    _dev = (_it.get("device") or "").strip()
-                    if not _dev:
-                        continue
-                    _ex = Record.query.filter(Record.map == _mp6.name, Record.company == _mp6.company,
-                            _dev_norm_sql(Record.device) == _dev_norm(_dev),
-                            Record.project_id == _mp6.project_id).first()
-                    if _ex:
-                        continue
-                    db.session.add(Record(map=_mp6.name, company=_mp6.company, project_id=_mp6.project_id,
-                        device=_dev, type=None, splices=0, splicer="", created_date=None,
-                        latitude=float(_it["lat"]), longitude=float(_it["lng"]),
-                        device_info=(_it.get("device_info") or None)))
-                db.session.commit()
-    except Exception:
+        _proj6 = Project.query.get(9)
+        if _proj6 and (_proj6.company or "").strip().upper() == "FIBER FORCE":
+            _mp6 = CompanyMap.query.filter_by(company=_proj6.company, name="SBNG_007_FDH_06",
+                                              project_id=_proj6.id).first()
+            if _mp6 is None:
+                _mp6 = CompanyMap(company=_proj6.company, name="SBNG_007_FDH_06",
+                                  project_id=_proj6.id, photo_create_enabled=True)
+                db.session.add(_mp6); db.session.commit()
+            _p6 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_fdh6.json")
+            _add6 = 0
+            for _it in json.load(open(_p6, encoding="utf-8")):
+                _dev = (_it.get("device") or "").strip()
+                if not _dev:
+                    continue
+                _ex = Record.query.filter(Record.map == _mp6.name, Record.company == _mp6.company,
+                        _dev_norm_sql(Record.device) == _dev_norm(_dev),
+                        Record.project_id == _mp6.project_id).first()
+                if _ex:
+                    continue
+                db.session.add(Record(map=_mp6.name, company=_mp6.company, project_id=_mp6.project_id,
+                    device=_dev, type=(_it.get("type") or "OTE"), splices=0, splicer="", created_date=None,
+                    latitude=float(_it["lat"]), longitude=float(_it["lng"]),
+                    device_info=(_it.get("device_info") or None),
+                    splitter_name=(_it.get("splitter_name") or None),
+                    pon_name=(_it.get("pon_name") or None),
+                    source_from=(_it.get("source_from") or None),
+                    section=(_it.get("section") or None),
+                    geo_address=(_it.get("geo_address") or None)))
+                _add6 += 1
+            db.session.commit()
+            print(f"[v204] FDH_06 map_id={_mp6.id} proj={_mp6.project_id} novos_pins={_add6}", flush=True)
+    except Exception as _e6:
         db.session.rollback()
+        print("[v204] FDH_06 import ERRO:", repr(_e6), flush=True)
 
     # migração simples de colunas (funciona tanto em SQLite quanto em Postgres)
     def ensure(table, col, typ):
@@ -8293,51 +8301,6 @@ def api_add_record_to_map(map_id):
     db.session.commit()
 
     return jsonify({"ok": True, "id": rec.id})
-
-
-@app.route("/api/admin/import-fdh6", methods=["GET"])
-@admin_required
-def api_admin_import_fdh6():
-    """Importação pontual (idempotente) do mapa SBNG_007_FDH_06 para FIBER FORCE.
-    Cria o mapa se não existir e lança os pins do data_fdh6.json (pula os já existentes)."""
-    import os as _os, json as _json
-    proj = Project.query.filter(Project.company == "FIBER FORCE").order_by(Project.id).first()
-    if not proj:
-        return jsonify({"ok": False, "error": "Projeto FIBER FORCE não encontrado"})
-    map_name = "SBNG_007_FDH_06"
-    mp = CompanyMap.query.filter_by(company=proj.company, name=map_name, project_id=proj.id).first()
-    created_map = False
-    if not mp:
-        mp = CompanyMap(company=proj.company, name=map_name, project_id=proj.id, photo_create_enabled=True)
-        db.session.add(mp); db.session.commit(); created_map = True
-    path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "data_fdh6.json")
-    try:
-        items = _json.load(open(path, encoding="utf-8"))
-    except Exception as e:
-        return jsonify({"ok": False, "error": "data_fdh6.json: " + str(e), "map_id": mp.id})
-    criados, pulados = 0, 0
-    for it in items:
-        dev = (it.get("device") or "").strip()
-        if not dev:
-            continue
-        ex = Record.query.filter(
-            Record.map == mp.name, Record.company == mp.company,
-            _dev_norm_sql(Record.device) == _dev_norm(dev),
-            Record.project_id == mp.project_id).first()
-        if ex:
-            pulados += 1; continue
-        db.session.add(Record(map=mp.name, company=mp.company, project_id=mp.project_id,
-            device=dev, type=None, splices=0, splicer="", created_date=None,
-            latitude=float(it["lat"]), longitude=float(it["lng"]),
-            device_info=(it.get("device_info") or None)))
-        criados += 1
-    db.session.commit()
-    total = Record.query.filter(Record.map == mp.name, Record.company == mp.company,
-                                Record.project_id == mp.project_id).count()
-    return jsonify({"ok": True, "map_id": mp.id, "map_name": mp.name, "map_criado": created_map,
-                    "pins_criados": criados, "pins_pulados": pulados, "total_no_mapa": total})
-
-
 
 
 
