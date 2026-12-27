@@ -1487,6 +1487,60 @@ with app.app_context():
         db.session.rollback()
         print("[v204] FDH_06 import ERRO:", repr(_e6), flush=True)
 
+    # v205 — correção pontual dos lançamentos de 21/12/2026 do FDH_06 (LUMUS):
+    # eram 10 caixas e havia 11 lançamentos (4 em dobro, 3 caixas sem lançamento).
+    # Roda UMA vez: só se os 11 lançamentos e as 37 fotos estiverem exatamente como conferidos.
+    # Nenhuma foto é apagada; só o lançamento repetido 2812 é removido.
+    try:
+        _N5 = lambda *p: " / ".join(f"OLT07_{x}_SBNGFL" for x in p)
+        _plan5 = {  # id: (nome antigo, nome do projeto, fotos, coordenada nova ou None)
+            2804: ("SBNG_007_FDH_006 OLT08_88P_1S", _N5("88P_1S", "88P_2S"), [6270, 6271, 6272], None),
+            2806: ("SBNG_007_FDH_006_OLT08_88P_3S", _N5("88P_3S", "88P_4S"), [6273, 6274, 6275], None),
+            2807: ("OLT08_88P_6S", _N5("88P_5S", "88P_6S"), [6276, 6277, 6278, 6279], None),
+            2805: ("OLT 88P 1S", _N5("89P_1S"), [6280, 6281, 6282, 6283], (27.513786, -81.488597)),
+            2809: ("SBNG_007_FDH_006 OLT08_88P_2S", _N5("89P_2S", "89P_3S"), [6284, 6285, 6286, 6287], None),
+            2811: ("SBNG_007_FDH_006 OLT08_88P_4S", _N5("89P_4S", "89P_5S"), [6288, 6289, 6290], None),
+            2808: ("SBNG_007_FDH_006 OLT08_88P_6S", _N5("89P_6S"), [6291, 6292, 6293, 6294, 6295], (27.513815, -81.487705)),
+            2813: ("SBNG_007_FDH_006 OLT08_88P_7S", _N5("89P_7S", "89P_8S"), [6296, 6297, 6298, 6299], None),
+            2810: ("OLT 88P 2S", _N5("90P_1S", "90P_2S"), [6300, 6301, 6302, 6303], (27.512036, -81.487649)),
+            2814: ("SBNG_007_FDH_006_OLT08_90P_4S", _N5("90P_4S"), [6304, 6305, 6306], None),
+        }
+        _dup5 = db.session.get(Record, 2812)
+        if _dup5 is not None and _dup5.device == "OLT08_88P_7S" and _dup5.map == "SBNG_007_FDH_06":
+            _ids5 = list(_plan5) + [2812]
+            _recs5 = {r.id: r for r in Record.query.filter(Record.id.in_(_ids5)).all()}
+            _phs5 = {p.id: p for p in RecordPhoto.query.filter(RecordPhoto.record_id.in_(_ids5)).all()}
+            _want5 = {pid for v in _plan5.values() for pid in v[2]}
+            _ok5 = (len(_recs5) == 11 and set(_phs5) == _want5
+                    and all(r.project_id == 9 and r.map == "SBNG_007_FDH_06" and r.type == "OTE"
+                            and not r.test_done and float(r.total_usd or 0) == 50.0 for r in _recs5.values())
+                    and all(_recs5[i].device == v[0] for i, v in _plan5.items()))
+            if not _ok5:
+                print("[v205] FDH_06: dados diferentes do conferido, nada foi alterado", flush=True)
+            else:
+                for _rid5, (_old5, _new5, _pids5, _xy5) in _plan5.items():
+                    _r5 = _recs5[_rid5]
+                    _r5.device = _new5
+                    if _xy5:
+                        _r5.latitude, _r5.longitude = _xy5
+                    for _pid5 in _pids5:
+                        RecordPhoto.query.filter(RecordPhoto.id == _pid5).update(
+                            {RecordPhoto.record_id: _rid5}, synchronize_session=False)
+                    # subida: vale o que as fotos da própria caixa mostram
+                    _pl5 = [_phs5[p] for p in _pids5 if (_phs5[p].filename or "").startswith("placed__")]
+                    _r5.is_placed = bool(_pl5)
+                    _r5.placed_by = "JOAO" if _pl5 else None
+                    _r5.placed_at = min((p.created_at for p in _pl5 if p.created_at), default=None)
+                db.session.flush()
+                if RecordPhoto.query.filter(RecordPhoto.record_id == 2812).count() != 0:
+                    raise RuntimeError("2812 ainda tem foto")
+                Record.query.filter(Record.id == 2812).delete(synchronize_session=False)
+                db.session.commit()
+                print("[v205] FDH_06: 10 caixas corrigidas, 37 fotos realocadas, 2812 removido", flush=True)
+    except Exception as _e5:
+        db.session.rollback()
+        print("[v205] FDH_06 correcao ERRO:", repr(_e5), flush=True)
+
     # migração simples de colunas (funciona tanto em SQLite quanto em Postgres)
     def ensure(table, col, typ):
         """Garante que uma coluna exista na tabela informada."""
