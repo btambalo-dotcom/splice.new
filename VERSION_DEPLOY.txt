@@ -1,3 +1,4 @@
+v206 - FDH_06: apaga 10 lancamentos de 21/12 e mapa repetido (WIRED 3); Foto Auto separa por splitter + local e nao troca OTE por CAN
 v205 - FDH_06 21/12: 11 lancamentos -> 10 caixas (fotos na caixa certa, nomes do projeto, remove repetido 2812)
 v204 2026-12-22T03:00:38Z — FDH_06: mapa SBNG_007_FDH_06 em LUMUS (proj 9), 59 caixas agrupadas c/ cabo+fibra fisica (formato FDH_07); remove endpoint import-fdh6 obsoleto
 SPLICER v203 - guarda do import FDH_06 so quando mapa vazio (nao readiciona pin apagado)

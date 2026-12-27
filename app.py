@@ -1541,6 +1541,38 @@ with app.app_context():
         db.session.rollback()
         print("[v205] FDH_06 correcao ERRO:", repr(_e5), flush=True)
 
+    # v206 — pedido do Bruno (27/12/2026): apagar os 10 lançamentos do FDH_06 de 21/12 (serão relançados)
+    # e o mapa FDH_06 repetido do projeto WIRED 3 (id 37). O mapa do LUMUS (id 38) fica.
+    # Travado nos IDs e nomes exatos: nunca apaga lançamento novo.
+    try:
+        _del6 = {2804: "88P_1S 88P_2S", 2805: "89P_1S", 2806: "88P_3S 88P_4S", 2807: "88P_5S 88P_6S",
+                 2808: "89P_6S", 2809: "89P_2S 89P_3S", 2810: "90P_1S 90P_2S", 2811: "89P_4S 89P_5S",
+                 2813: "89P_7S 89P_8S", 2814: "90P_4S"}
+        _del6 = {k: " / ".join(f"OLT07_{x}_SBNGFL" for x in v.split()) for k, v in _del6.items()}
+        _rs6 = Record.query.filter(Record.id.in_(list(_del6))).all()
+        if _rs6:
+            _pids6 = [p for (p,) in db.session.query(RecordPhoto.id).filter(RecordPhoto.record_id.in_(list(_del6))).all()]
+            if (len(_rs6) == 10 and set(_pids6) == set(range(6270, 6307))
+                    and all(r.device == _del6[r.id] and r.map == "SBNG_007_FDH_06" and r.project_id == 9 for r in _rs6)):
+                PhotoHash.query.filter(PhotoHash.photo_id.in_(_pids6)).delete(synchronize_session=False)
+                RecordPhoto.query.filter(RecordPhoto.id.in_(_pids6)).delete(synchronize_session=False)
+                Record.query.filter(Record.id.in_(list(_del6))).delete(synchronize_session=False)
+                db.session.commit()
+                print("[v206] FDH_06: 10 lancamentos e 37 fotos apagados", flush=True)
+            else:
+                print("[v206] FDH_06: dados diferentes do conferido, nada apagado", flush=True)
+        _m37 = db.session.get(CompanyMap, 37)
+        _m38 = db.session.get(CompanyMap, 38)
+        if (_m37 is not None and _m37.name == "SBNG_007_FDH_06" and _m37.project_id == 6
+                and _m38 is not None and _m38.name == "SBNG_007_FDH_06" and _m38.project_id == 9
+                and Record.query.filter(Record.map == "SBNG_007_FDH_06", Record.project_id == 6).count() == 0):
+            db.session.delete(_m37)
+            db.session.commit()
+            print("[v206] mapa FDH_06 repetido (id 37, WIRED 3) apagado", flush=True)
+    except Exception as _e206:
+        db.session.rollback()
+        print("[v206] ERRO:", repr(_e206), flush=True)
+
     # migração simples de colunas (funciona tanto em SQLite quanto em Postgres)
     def ensure(table, col, typ):
         """Garante que uma coluna exista na tabela informada."""
@@ -2401,7 +2433,7 @@ def _is_1577_map(map_name) -> bool:
     return re.sub(r"\D", "", str(map_name or "")) == "982774" and "RB" not in str(map_name or "").upper()
 
 
-def classify_photo_with_ai(image_bytes: bytes):
+def classify_photo_with_ai(image_bytes: bytes, stamp_only: bool = False):
     """Classifica o tipo de foto Timemark usando Claude.
 
     Retorna (tipo, dict, error):
@@ -2500,6 +2532,14 @@ def classify_photo_with_ai(image_bytes: bytes):
             "\"wavelength_nm\": null, \"wavelength_text\": null, \"power_uw\": null, \"power_dbm\": null, "
             "\"gps\": null, \"photo_datetime\": null}"
         )
+        if stamp_only:
+            # v206 — neste mapa o nome vem SÓ do carimbo (a etiqueta de dentro criava lançamento em dobro)
+            prompt += (
+                "\n\nREGRA ESPECIAL DESTE MAPA (vale acima das outras): device_name vem SEMPRE do CARIMBO Timemark, "
+                "NUNCA da etiqueta colada dentro da caixa. O nome ocupa DUAS linhas do carimbo: junte as duas com um "
+                "espaço (ex.: 'SBNG_007_FDH_006' + 'OLT08_88P_1S' → 'SBNG_007_FDH_006 OLT08_88P_1S'). "
+                "Copie o gps completo, com todas as casas decimais e N/W."
+            )
 
         payload = {
             'model': 'claude-sonnet-4-6',
@@ -9420,6 +9460,59 @@ def _dev_norm_sql(col):
     return db.func.upper(expr)
 
 
+# v206 — mapas em que o carimbo repete o mesmo nome em caixas diferentes:
+# a caixa é reconhecida pelo splitter do carimbo (ex.: 88P 1S) E pelo local da foto.
+_LOC_MAPS = {("FIBER FORCE", "SBNG_007_FDH_06")}
+_LOC_RADIUS_M = 40.0
+
+
+def _is_loc_map(company, map_name) -> bool:
+    return ((company or "").strip().upper(), (map_name or "").strip().upper()) in _LOC_MAPS
+
+
+def _splitter_key(name):
+    """'SBNG_007_FDH_006 OLT08_88P_1S' / 'OLT 88P 1S' → '88P_1S'. None se não achar."""
+    m = re.search(r"(\d{1,3})\s*P[\s_\-]*(\d{1,2})\s*S(?![A-Z]*\d)", str(name or "").upper())
+    return f"{int(m.group(1))}P_{int(m.group(2))}S" if m else None
+
+
+def _dist_m(lat1, lon1, lat2, lon2) -> float:
+    import math
+    dy = (lat1 - lat2) * 111320.0
+    dx = (lon1 - lon2) * 111320.0 * math.cos(math.radians((lat1 + lat2) / 2.0))
+    return math.hypot(dx, dy)
+
+
+def _resolve_loc_record(device_name, gps_str, map_name, company, project_id):
+    """Acha a caixa por splitter + local. Retorna (rec, nome_para_criar, lat, lon, erro)."""
+    key = _splitter_key(device_name)
+    if not key:
+        return None, None, None, None, f"Não consegui ler o splitter no carimbo ('{device_name}'). Lance esta foto manualmente."
+    lat = lon = None
+    try:
+        lat, lon = _parse_gps_str((gps_str or "").strip())
+    except Exception:
+        lat = lon = None
+    if lat is None or lon is None:
+        return None, None, None, None, f"Sem GPS legível no carimbo de '{device_name}'. Neste mapa o local é obrigatório."
+    recs = [r for r in Record.query.filter(Record.map == map_name, Record.company == company,
+                                           Record.project_id == project_id).order_by(Record.id.asc()).all()
+            if key in {_splitter_key(x) for x in (r.device or "").split(" / ")}]
+    near = sorted(((_dist_m(lat, lon, r.latitude, r.longitude), r.id, r) for r in recs
+                   if r.latitude is not None and r.longitude is not None), key=lambda t: t[:2])
+    if near and near[0][0] <= _LOC_RADIUS_M:
+        return near[0][2], None, lat, lon, None
+    # caixa nova: se o nome já existe em outro local, numera para não confundir com a outra
+    name, n = device_name.strip()[:110], 2
+    used = {_dev_norm(d) for (d,) in db.session.query(Record.device).filter(
+        Record.map == map_name, Record.company == company).all()}
+    base = name
+    while _dev_norm(name) in used:
+        name = f"{base} - {n}"
+        n += 1
+    return None, name, lat, lon, None
+
+
 def _find_record_by_name(device_name, map_name, company):
     """Localiza Record pelo nome do device no mapa (ignora maiúsc./hífen/espaço)."""
     rec = Record.query.filter(
@@ -9469,6 +9562,10 @@ def _parse_photo_datetime(photo_datetime_str):
 def _process_photo_result(rec, raw_bytes, fname, content_type, photo_type, parsed, splicer_name,
                            company, project_id, map_name):
     """Aplica resultado do Claude (splice/test/placed) no Record. Retorna dict de resultado."""
+    if _is_loc_map(company, map_name):
+        # v206 — neste mapa a foto não muda o tipo da caixa (lia OTE como CAN). CAN só manualmente.
+        parsed = dict(parsed or {})
+        parsed["device_type"] = ""
 
     if photo_type == "splice":
         # Fusões: só conta se Claude detectou etiqueta numerada (#1-12 etc.)
@@ -9675,7 +9772,7 @@ def auto_photo_launch(map_id):
             continue
 
         # 1. Claude classifica e extrai dados da foto
-        photo_type, parsed, ai_error = classify_photo_with_ai(raw_bytes)
+        photo_type, parsed, ai_error = classify_photo_with_ai(raw_bytes, stamp_only=_is_loc_map(company, map_name))
         print(f"[AUTO-PHOTO] type={photo_type} device={parsed.get('device_name')} error={ai_error}", flush=True)
 
         if ai_error:
@@ -9692,7 +9789,25 @@ def auto_photo_launch(map_id):
             continue
 
         # 2. Localiza o Record no banco
-        rec = _find_record_by_name(device_name, map_name, company)
+        if _is_loc_map(company, map_name):
+            rec, _new_name, _lat, _lon, _err = _resolve_loc_record(
+                device_name, parsed.get("gps"), map_name, company, project_id)
+            if _err:
+                results.append({"file": fname, "ok": False, "error": _err})
+                continue
+            if rec is None and mp.photo_create_enabled and photo_type in ("splice", "placed"):
+                # cria a caixa sem valor; o preço entra quando chega a foto da caixa aberta
+                rec = Record(map=map_name, device=_new_name, type="OTE", company=company, project_id=project_id,
+                             splicer="", splices=0, latitude=_lat, longitude=_lon, created_date=None)
+                db.session.add(rec)
+                db.session.flush()
+                print(f"[AUTO-PHOTO] v206 nova caixa por local: {_new_name} {_lat},{_lon}", flush=True)
+            elif rec is None:
+                results.append({"file": fname, "ok": False,
+                                "error": f"'{device_name}' não tem caixa lançada neste local. Lance a caixa antes do teste."})
+                continue
+        else:
+            rec = _find_record_by_name(device_name, map_name, company)
 
         # Verifica duplicação por hash da foto (evita lançar a mesma foto duas vezes)
         if rec:
@@ -9952,6 +10067,12 @@ def auto_photo_global_launch():
                 "file": fname, "ok": False,
                 "error": f"'{device_name}' não encontrado." + (f" GPS: {gps_str}" if gps_str else "")
             })
+            continue
+
+        # v206 — mapas por local só pelo botão de foto do próprio mapa (aqui a busca é só por nome)
+        if _is_loc_map(rec.company, rec.map):
+            results.append({"file": fname, "ok": False,
+                            "error": f"'{device_name}' é do mapa {rec.map}: abra o mapa e lance pelo botão 📷 dele."})
             continue
 
         # Verifica duplicata por hash MD5 da foto
