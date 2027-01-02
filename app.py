@@ -3,7 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, login_required, current_user
 from datetime import datetime, date, timedelta
 from sqlalchemy import text, case, or_, inspect, func
-from sqlalchemy.orm import deferred
+from sqlalchemy.orm import deferred, selectinload
 import os
 import json
 import os
@@ -572,6 +572,77 @@ def ensure_db_indexes() -> None:
             print('ensure_db_indexes skipped:', e)
 
 ensure_db_indexes()
+
+
+def ensure_photo_index() -> None:
+    """v215 — índice das fotos por caixa. Só acelera a leitura; não muda nenhum dado."""
+    with app.app_context():
+        try:
+            if db.engine.dialect.name == "postgresql":
+                db.session.execute(_sql_text("SET LOCAL lock_timeout = '5s'"))
+            db.session.execute(_sql_text("CREATE INDEX IF NOT EXISTS idx_record_photo_record ON record_photo (record_id)"))
+            db.session.commit()
+        except Exception as e:
+            db.session.rollback()
+            print('ensure_photo_index skipped:', e)
+
+ensure_photo_index()
+
+
+# --------- v215: arquivos fixos (js/css) com versão automática ---------
+_static_ver = {}
+
+def _static_hash(filename):
+    """Assinatura do conteúdo: muda sozinha quando o arquivo muda, então o aparelho pode guardar a cópia."""
+    try:
+        full = os.path.join(app.static_folder, filename)
+        mt = os.path.getmtime(full)
+        if not os.path.isfile(full):
+            return None
+        if _static_ver.get(filename, (None,))[0] != mt:
+            import hashlib as _hl
+            with open(full, "rb") as fh:
+                _static_ver[filename] = (mt, _hl.md5(fh.read()).hexdigest()[:10])
+        return _static_ver[filename][1]
+    except Exception:
+        return None
+
+
+@app.url_defaults
+def _static_com_versao(endpoint, values):
+    fn = values.get("filename") or ""
+    if endpoint == "static" and "h" not in values and fn.endswith((".js", ".css", ".png")) and not fn.startswith("uploads/"):
+        h = _static_hash(fn)
+        if h:
+            values["h"] = h
+
+
+@app.after_request
+def _compacta(response):
+    """Envia texto (telas, js, css, json) compactado: bem menos dados no celular."""
+    try:
+        if (response.status_code != 200 or response.headers.get("Content-Encoding") or request.method == "HEAD"
+                or "gzip" not in request.headers.get("Accept-Encoding", "") or request.headers.get("Range")):
+            return response
+        ct = (response.content_type or "").split(";")[0]
+        if not (ct in ("text/html", "text/css", "text/javascript", "application/javascript", "application/json")):
+            return response
+        if response.is_streamed and request.endpoint not in ("static", "pwa_service_worker"):
+            return response
+        response.direct_passthrough = False
+        raw = response.get_data()
+        if len(raw) < 1400:
+            return response
+        import gzip as _gz
+        response.set_data(_gz.compress(raw, 5))
+        response.headers["Content-Encoding"] = "gzip"
+        response.vary.add("Accept-Encoding")
+        et, _w = response.get_etag()
+        if et:
+            response.set_etag(et, weak=True)
+    except Exception as e:
+        print("compacta:", e)
+    return response
 
 # --------- R2 (S3-compatible) storage helpers ---------
 _r2_client = None
@@ -1790,6 +1861,7 @@ def _ui_novo() -> bool:
 @app.context_processor
 def _inject_visual():
     return {"ui_novo": _ui_novo(), "ui_escolha": request.cookies.get("visual") or "novo",
+            "foto_lado": int(os.environ.get("UPLOAD_IMAGE_MAX_SIDE", "1600")),
             "ui_tema": "dark" if request.cookies.get("tema") == "escuro" else "light"}
 
 
@@ -2941,7 +3013,14 @@ def _audit_after(response):
     try:
         ct = response.content_type or ""
         path = request.path or ""
-        if ("text/html" in ct) or path.endswith(".js") or "/view" in path:
+        if request.endpoint == "static" and response.status_code in (200, 304):
+            # v215 — com a versão certa no endereço, o aparelho guarda a cópia; arquivo mudou = endereço novo
+            fn = (request.view_args or {}).get("filename") or ""
+            if fn.startswith("fonts/") or (request.args.get("h") and request.args.get("h") == _static_hash(fn)):
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            else:
+                response.headers["Cache-Control"] = "no-cache"
+        elif ("text/html" in ct) or path.endswith(".js") or "/view" in path:
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
             response.headers["Pragma"] = "no-cache"
             response.headers["Expires"] = "0"
@@ -3218,7 +3297,9 @@ def index():
     # Oculta dispositivos importados do KMZ que ainda não tiveram lançamento (splicer/splices)
     query = query.filter((Record.splices > 0) | (Record.total_usd > 0) | (Record.price_device_usd > 0) | (Record.price_splices_usd > 0) | (Record.ribbon_count.isnot(None)))
 
-    records = query.order_by(Record.created_date.desc().nullslast(), Record.id.desc()).all()
+    # v215: aqui só o necessário para contar, somar e ordenar; as caixas completas vêm depois, só as da página
+    leves = query.order_by(Record.created_date.desc().nullslast(), Record.id.desc()) \
+        .with_entities(Record.id, Record.created_date, Record.total_usd).all()
 
     # Busca lançamentos de horas com os mesmos filtros e adiciona à lista
     hq = HourRecord.query
@@ -3279,7 +3360,7 @@ def index():
     hour_rows = [HourRow(hr) for hr in hour_records]
 
     # Mescla e ordena por data
-    all_rows = records + hour_rows
+    all_rows = list(leves) + hour_rows
     all_rows.sort(key=lambda r: (r.created_date or datetime.min), reverse=True)
 
     total_rows = len(all_rows)
@@ -3296,6 +3377,9 @@ def index():
     page = min(page, total_pages)
     page_start = (page - 1) * PER_PAGE
     records = all_rows[page_start:page_start + PER_PAGE]
+    ids_pag = [r.id for r in records if not isinstance(r, HourRow)]
+    cheias = {r.id: r for r in Record.query.options(selectinload(Record.photos)).filter(Record.id.in_(ids_pag)).all()} if ids_pag else {}
+    records = [r if isinstance(r, HourRow) else cheias[r.id] for r in records if isinstance(r, HourRow) or r.id in cheias]
     page_first = page_start + 1 if total_rows else 0
     page_last = page_start + len(records)
 
@@ -3345,6 +3429,7 @@ def index():
     return render_template(
         "index_novo.html" if _ui_novo() else "index.html",
         map_options=map_options,
+        so_celular=bool(re.search(r"iPhone|iPod|Android.+Mobile", request.user_agent.string or "")),
         records=records,
         total_rows=total_rows,
         total_amount=total_amount,
@@ -3912,6 +3997,8 @@ def entry():
         ft_out = (request.form.get("ft_out") or "").strip()
         can_cable_count, can_cables = _parse_can_cables_from_form(request.form)
 
+        # Envio com fotos (feito pelo script da tela): a resposta tem que ser JSON, inclusive nos avisos
+        ajax_mode = (request.form.get("_ajax") == "1") or (request.args.get("ajax") == "1")
         existing = None
         if map_val and device_name:
             dup_query = Record.query.filter(Record.map == map_val, _dev_norm_sql(Record.device) == _dev_norm(device_name))
@@ -3922,6 +4009,11 @@ def entry():
             existing = dup_query.order_by(Record.created_date.desc().nullslast(), Record.id.desc()).first()
 
         is_admin = bool(getattr(current_user, "is_admin", False))
+        if existing and ajax_mode and not (is_admin and confirm_duplicate):
+            quando = existing.created_date.strftime("%m/%d/%y") if existing.created_date else "sem data"
+            return jsonify({"ok": False, "duplicado": True, "pode_confirmar": is_admin,
+                            "error": f"{device_name} já foi lançado neste mapa ({quando}, {existing.splicer or 'sem splicer'})."
+                                     + ("" if is_admin else " Se houver erro, peça para o admin ajustar.")}), 409
         if existing:
             # Regra de negócio: um dispositivo só pode ser lançado uma vez neste mapa/projeto.
             # Para lançar novamente é preciso o admin decidir; usuários comuns são bloqueados.
@@ -3952,7 +4044,7 @@ def entry():
                     devices_by_project=devices_by_project,
                     devices_by_company=devices_by_company,
                     default_splicer=default_splicer,
-                    today=date.today().isoformat(),
+                    today=_hoje_local().isoformat(),
                     duplicate_record=existing,
                     form_company=company,
                     form_project_id=project_id_raw,
@@ -3960,7 +4052,7 @@ def entry():
                     form_type=type_val,
                     form_device_name=device_name,
                     form_splices=splices_raw,
-                    form_created=created_raw or date.today().isoformat(),
+                    form_created=created_raw or _hoje_local().isoformat(),
                     form_ft_in=ft_in,
                     form_ft_out=ft_out,
                     form_can_cable_count=str(can_cable_count or ""),
@@ -3984,7 +4076,7 @@ def entry():
             except ValueError:
                 created_date = datetime.utcnow()
         else:
-            today = date.today()
+            today = _hoje_local()
             created_date = datetime(today.year, today.month, today.day)
 
         # Regra opcional por MAPA: se o mapa estiver com MEIO/PONTA habilitado,
@@ -4004,6 +4096,8 @@ def entry():
 
         # Se o mapa estiver configurado para MEIO/PONTA, o campo passa a ser obrigatório
         if map_cfg and bool(getattr(map_cfg, "mid_end_enabled", False)) and map_role not in ("MEIO", "PONTA"):
+            if ajax_mode:
+                return jsonify({"ok": False, "error": "Este mapa exige selecionar MEIO ou PONTA."}), 400
             flash("Este mapa exige selecionar MEIO ou PONTA.", "danger")
             return redirect(entry_url)
 
@@ -4052,7 +4146,6 @@ def entry():
         db.session.commit()
 
         # Se for modo AJAX (usado quando existem fotos), responde rápido com o ID
-        ajax_mode = (request.form.get("_ajax") == "1") or (request.args.get("ajax") == "1")
         if ajax_mode:
             # mantém seleções do modo rápido
             if is_splicer:
@@ -4128,7 +4221,7 @@ def entry():
         devices_by_project=devices_by_project,
         devices_by_company=devices_by_company,
         default_splicer=default_splicer,
-        today=date.today().isoformat(),
+        today=_hoje_local().isoformat(),
         form_company=pre_company or "",
         form_map_id=str(pre_map_id or ""),
         form_map_role=pre_map_role or "",
@@ -7590,6 +7683,24 @@ def ensure_map_access(mp: CompanyMap):
         abort(403)
 
 
+def _map_centro(mp, focus_id=None):
+    """v215 — meio do mapa (mediana), para abrir já no lugar certo em vez de carregar o mapa-múndi."""
+    try:
+        q = db.session.query(Record.id, Record.latitude, Record.longitude).filter(
+            Record.map == mp.name, Record.latitude.isnot(None), Record.longitude.isnot(None))
+        if mp.company:
+            q = q.filter(Record.company == mp.company)
+        pts = q.all()
+        for i, la, lo in pts:
+            if i == focus_id:
+                return [la, lo, 18]
+        if pts:
+            return [sorted(p[1] for p in pts)[len(pts) // 2], sorted(p[2] for p in pts)[len(pts) // 2], 15]
+    except Exception:
+        db.session.rollback()
+    return [0, 0, 2]
+
+
 @app.route("/maps/<int:map_id>/view")
 @login_required
 def map_view(map_id):
@@ -7600,7 +7711,7 @@ def map_view(map_id):
     # ID opcional de um dispositivo para focar o mapa ao carregar
     focus_record_id = request.args.get("focus_record", type=int)
 
-    return render_template("map_view.html", map_obj=mp, focus_record_id=focus_record_id)
+    return render_template("map_view.html", map_obj=mp, focus_record_id=focus_record_id, centro=_map_centro(mp, focus_record_id))
 
 @app.route("/x1/<int:map_id>")
 @app.route("/m2/<int:map_id>")
@@ -7609,7 +7720,7 @@ def map_view_fresh(map_id):
     mp = CompanyMap.query.get_or_404(map_id)
     ensure_map_access(mp)
     focus_record_id = request.args.get("focus_record", type=int)
-    resp = make_response(render_template("map_view.html", map_obj=mp, focus_record_id=focus_record_id))
+    resp = make_response(render_template("map_view.html", map_obj=mp, focus_record_id=focus_record_id, centro=_map_centro(mp, focus_record_id)))
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     resp.headers["Pragma"] = "no-cache"
     resp.headers["Expires"] = "0"
@@ -8047,6 +8158,8 @@ def api_map_records(map_id):
         mont_req = {}
 
     data = []
+    # v215: fotos de todas as caixas numa consulta só (antes era uma consulta por caixa)
+    query = query.options(selectinload(Record.photos).load_only(RecordPhoto.record_id, RecordPhoto.filename, RecordPhoto.is_test))
     for r in query.order_by(Record.id.asc()).all():
         # Separamos miniaturas de lançamento e de teste para mostrar no popup do mapa
         device_photos = [p for p in r.photos if not getattr(p, "is_test", False) and not (p.filename or "").startswith(("placed__", "t1577__"))]

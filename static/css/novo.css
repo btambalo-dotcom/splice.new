@@ -105,6 +105,7 @@ body.ui-novo{--bs-body-bg:var(--bg);--bs-body-color:var(--ink);--bs-secondary-co
 .pr-datas{display:flex;flex-wrap:wrap;gap:10px;align-items:end;flex:1 1 100%}.pr-datas[hidden]{display:none}
 .pr-datas label{font-weight:500}
 .pr-limpar{padding:10px 4px;font-weight:600}
+.ui-novo .pr-lista.so{display:block}
 .pr-tabela{overflow-x:auto}
 .pr-tabela table{width:100%;border-collapse:separate;border-spacing:0}
 .pr-tabela :is(th,td){padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}

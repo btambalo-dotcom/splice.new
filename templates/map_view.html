@@ -786,12 +786,12 @@
 {% block extra_js %}
   {{ super() }}
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-{% if not hide_splicer %}<script src="{{ url_for('static', filename='js/escpos.js') }}?v=169"></script>
-{% if not hide_splicer %}<script src="{{ url_for('static', filename='js/prnx1.js') }}?v=8"></script>{% endif %}
-{% if not hide_splicer %}<script src="{{ url_for('static', filename='js/etq2.js') }}?v=1"></script>{% endif %}{% endif %}
+{% if not hide_splicer %}<script src="{{ url_for('static', filename='js/escpos.js') }}"></script>
+{% if not hide_splicer %}<script src="{{ url_for('static', filename='js/prnx1.js') }}"></script>{% endif %}
+{% if not hide_splicer %}<script src="{{ url_for('static', filename='js/etq2.js') }}"></script>{% endif %}{% endif %}
   <script>window.CABOS_MAP_ID = {{ map_obj.id }}; window.CABOS_AUTO_ON = {{ 'true' if is_cons else 'false' }};</script>
-  <script src="{{ url_for('static', filename='js/cabos.js') }}?v=166.1"></script>
-  {% if current_user.is_admin %}<script src="{{ url_for('static', filename='js/fibraflags.js') }}?v=199"></script>{% endif %}
+  <script src="{{ url_for('static', filename='js/cabos.js') }}"></script>
+  {% if current_user.is_admin %}<script src="{{ url_for('static', filename='js/fibraflags.js') }}"></script>{% endif %}
   {% if not hide_splicer %}
   <script>
   // v160 — escolhe o dispositivo para o celular (link da câmera) fotografar
@@ -929,7 +929,7 @@ const IS_CONS = {{ "true" if is_cons else "false" }};
     let userLocationCircle = null;
 
     function initMap() {
-      leafletMap = L.map('map').setView([0, 0], 2);
+      leafletMap = L.map('map').setView([{{ centro[0]|float }}, {{ centro[1]|float }}], {{ centro[2]|int }});
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap contributors'
@@ -1788,10 +1788,9 @@ function copyDeviceInfoFromRecord(recordId) {
 
 
 async function loadMarkers() {
-      // Limpa camada anterior
-      markersLayer.clearLayers();
-      try { window._recordMarkers.clear(); } catch(e) {}
-
+      // v215: busca cores e caixas ao mesmo tempo; os pins só são trocados quando os novos chegam
+      const vez = (window._cargaN = (window._cargaN || 0) + 1);
+      const pCaixas = fetch(recordsUrl); pCaixas.catch(() => {});
       // Carrega cores das seções via API
       try {
         const respColors = await fetch(sectionColorsUrl);
@@ -1812,7 +1811,7 @@ async function loadMarkers() {
       // Carrega registros do mapa
       let records = [];
       try {
-        const resp = await fetch(recordsUrl);
+        const resp = await pCaixas;
         if (!resp.ok) {
           console.error('Falha ao carregar registros do mapa.');
           return;
@@ -1823,6 +1822,12 @@ async function loadMarkers() {
         console.error('Erro ao carregar registros do mapa.', e);
         return;
       }
+
+      if (vez < (window._cargaFeita || 0)) return;   // uma busca mais nova já foi desenhada
+      window._cargaFeita = vez;
+      const qtdAntes = (window._mapRecords || []).length;
+      markersLayer.clearLayers();
+      try { window._recordMarkers.clear(); } catch(e) {}
 
       if (!records.length) {
         window._mapRecords = [];
@@ -1901,6 +1906,8 @@ async function loadMarkers() {
               }
 
 
+              // v215: o conteúdo só é montado quando a caixa é tocada
+              const montaPopup = () => {
               const popupParts = [];
 popupParts.push('<div class="device-popup">');
 const _pc = _splicerPinCompact(rec);
@@ -2090,7 +2097,9 @@ const popupHtml = IS_CONS
   ? ('<div class="device-popup"><b>' + String(rec.device || '').replace(/</g, '&lt;') + '</b>' +
      (rec.address ? '<br><span style="font-size:12px">' + String(rec.address).replace(/</g, '&lt;') + '</span>' : '') + '</div>')
   : popupParts.join('');
-              try { marker.bindPopup(popupHtml); } catch(e) {}
+              return popupHtml;
+              };
+              try { marker.bindPopup(montaPopup); } catch(e) {}
               marker.on('click', function () {
                 if (window._montMode && IS_ADMIN) {
                   const mk = this;
@@ -2113,13 +2122,16 @@ const popupHtml = IS_CONS
             const fitBounds = fitPoints.map(p => [p.lat, p.lng]);
 
             if (focusLatLng) {
+              window._mapFittedOnce = true;
               leafletMap.setView(focusLatLng, 18);
               currentFocusRecordId = null;
             } else if (window._gpsFollow || (window._mapFittedOnce && window._gpsOn)) {
               // v130: GPS ligado — não tira o mapa de onde você está
+            } else if (window._mapFittedOnce && Math.abs(records.length - qtdAntes) < 2) {
+              // v215: depois de salvar, continua onde você está (antes voltava para o mapa inteiro)
             } else if (fitBounds.length) {
               window._mapFittedOnce = true;
-              leafletMap.fitBounds(fitBounds, { padding: [20, 20] });
+              leafletMap.fitBounds(fitBounds, { padding: [20, 20], animate: false });
             }
           }
 
@@ -2594,11 +2606,12 @@ function openDeviceModalById(id) {
       const formData = new FormData();
       formData.append('levels', levels);
 
+      const btnTeste = testForm.querySelector('[type=submit]'), txtTeste = btnTeste ? btnTeste.textContent : '';
+      if (btnTeste) { btnTeste.disabled = true; btnTeste.textContent = 'Salvando...'; }
+      try {
       const photosInput = document.getElementById('test-photos');
       if (photosInput && photosInput.files) {
-        Array.from(photosInput.files).slice(0, 5).forEach(f => {
-          formData.append('photos', f);
-        });
+        for (const f of Array.from(photosInput.files).slice(0, 5)) formData.append('photos', await encolherFoto(f));
       }
 
       const url = '/api/records/' + recId + '/save-test';
@@ -2615,6 +2628,11 @@ function openDeviceModalById(id) {
         loadMarkers();
       } else {
         alert(data.error || 'Erro ao salvar teste.');
+      }
+      } catch (e) {
+        alert('O teste não foi salvo. Verifique o sinal e tente de novo.');
+      } finally {
+        if (btnTeste) { btnTeste.disabled = false; btnTeste.textContent = txtTeste; }
       }
     });
 
@@ -2633,11 +2651,6 @@ function openDeviceModalById(id) {
       formData.append('force', force);
 
       const photosInput = document.getElementById('placed-photos');
-      if (photosInput && photosInput.files) {
-        Array.from(photosInput.files).slice(0, 5).forEach(f => {
-          formData.append('photos', f);
-        });
-      }
 
       const submitBtn = placedForm.querySelector('[type=submit]');
       if (submitBtn) {
@@ -2646,6 +2659,9 @@ function openDeviceModalById(id) {
       }
 
       try {
+        if (photosInput && photosInput.files) {
+          for (const f of Array.from(photosInput.files).slice(0, 5)) formData.append('photos', await encolherFoto(f));
+        }
         const resp = await fetch('/api/records/' + recId + '/set-placed', {
           method: 'POST',
           body: formData

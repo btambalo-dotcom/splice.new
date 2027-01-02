@@ -49,6 +49,7 @@
       p.querySelector('.mp-fechar').addEventListener('click', function () { m.closePopup(); p.hidden = true; });
       function abrir(pop) {
         var c = pop.getContent();
+        if (typeof c === 'function') c = c(pop._source || pop);
         if (typeof c !== 'string' || c.indexOf('device-popup') < 0) { p.hidden = true; return; }
         corpo.innerHTML = c; p.hidden = false; p.scrollTop = 0;
         corpo.querySelectorAll('div').forEach(function (d) {

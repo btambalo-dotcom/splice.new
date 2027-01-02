@@ -54,3 +54,27 @@
     ver(); d.showModal();
   }, true);
 })();
+
+/* v215: diminui a foto no aparelho antes de enviar (o servidor já guardava nesse tamanho). Se algo falhar, envia a original. */
+window.encolherFoto = async function (f) {
+  var lado = window.FOTO_LADO || 1600;
+  if (!f || !/^image\//.test(f.type || '') || f.size < 400000) return f;
+  var url = null;
+  try {
+    var im;
+    try { im = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      url = URL.createObjectURL(f); im = new Image();
+      await new Promise(function (ok, no) { im.onload = ok; im.onerror = no; im.src = url; });
+    }
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, lado / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height);
+    if (im.close) im.close();
+    var b = await new Promise(function (ok) { c.toBlob(ok, 'image/jpeg', 0.9); });
+    c.width = c.height = 0;
+    if (!b || b.size >= f.size || b.size < 5000) return f;
+    return new File([b], (f.name || 'foto').replace(/\.[^.]*$/, '') + '.jpg', { type: 'image/jpeg', lastModified: f.lastModified });
+  } catch (e) { return f; } finally { if (url) URL.revokeObjectURL(url); }
+};

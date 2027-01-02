@@ -81,6 +81,7 @@
 {% if not records %}
 <div class="card pr-vazio"><p>Nenhum registro com esses filtros.</p><a href="{{ url_for('index') }}">Mostrar todos</a></div>
 {% else %}
+{% if not so_celular %}
 <div class="card pr-tabela">
   <table>
     <thead><tr><th>Data</th><th>Caixa</th><th>Empresa</th>{% if not hide_splicer %}<th>Splicer</th>{% endif %}<th class="n">Fusões</th>{% if adm %}<th>Código</th>{% endif %}{% if can_view_values %}<th class="n">Valor</th>{% endif %}<th class="n">Fotos</th><th><span class="visually-hidden">Opções</span></th></tr></thead>
@@ -101,7 +102,8 @@
     </tbody>
   </table>
 </div>
-<div class="pr-lista">
+{% endif %}
+<div class="pr-lista{{ ' so' if so_celular }}">
   {% set dias = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'] %}
   {% set ns = namespace(d='-') %}
   {% for r in records %}{% set hora = r.is_hour_record|default(false) %}

@@ -2,7 +2,7 @@
    - Online: SEMPRE busca da rede (tela e arquivos), para nunca servir versão velha.
    - Guarda cópia dos estáticos só para funcionar sem sinal.
    - Sem sinal: página /static/offline.html (navegação) ou cópia guardada (estáticos). */
-const CACHE = 'splicer-static-v2';
+const CACHE = 'splicer-static-v3';
 const PRECACHE = [
   '/static/offline.html',
   '/static/icons/icon-192.png',
@@ -34,6 +34,27 @@ self.addEventListener('fetch', (e) => {
   // Navegação (páginas): sempre rede; sem sinal -> página offline
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).catch(() => caches.match('/static/offline.html')));
+    return;
+  }
+
+  // v215 — arquivo com versão no endereço (?h=) e fontes: usa a cópia do aparelho; versão nova tem endereço novo
+  if (url.pathname.startsWith('/static/') && (url.searchParams.has('h') || url.pathname.startsWith('/static/fonts/'))) {
+    e.respondWith(caches.open(CACHE).then(async (cache) => {
+      const tem = await cache.match(req);
+      if (tem) return tem;
+      try {
+        const res = await fetch(req);
+        if (res && res.ok) {
+          const c = res.clone();
+          e.waitUntil(cache.keys().then((ks) => Promise.all(ks.filter((k) => { const u = new URL(k.url); return u.pathname === url.pathname && u.searchParams.has('h'); }).map((k) => cache.delete(k)))).then(() => cache.put(req, c)));
+        }
+        return res;
+      } catch (err) {
+        const velha = await cache.match(req, { ignoreSearch: true });
+        if (velha) return velha;
+        throw err;
+      }
+    }));
     return;
   }
 

@@ -1,3 +1,4 @@
+v215 - Producao, Lancar e Mapa mais rapidos no celular: fotos das caixas numa consulta so, arquivos guardados no aparelho, foto reduzida antes do envio, reenvio de foto que falhou
 v214 - Inicio: retirado o campo Despesas em aberto
 v213 - Inicio: resumo sem espaco vazio em telas medias
 v212 - Painel inicial (visual novo): producao da semana, a receber, sem invoice, payroll, despesas e andamento dos mapas; filtro de datas inclui o ultimo dia inteiro
