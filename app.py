@@ -3105,13 +3105,8 @@ def inicio():
         if t:
             mapas.append(dict(id=m.id, nome=m.name, empresa=m.company, total=t, feitas=f, subidas=sb, testaveis=tt, testadas=td))
 
-    eq = db.session.query(func.count(Expense.id), func.sum(Expense.amount)).filter(Expense.paid == False)
-    if not adm:
-        eq = eq.filter(Expense.user_id == current_user.id)
-    desp_n, desp_v = eq.one()
-    ctx = dict(adm=adm, hoje=hoje, semanas=semanas, mapas=mapas, desp_n=int(desp_n or 0), desp_v=float(desp_v or 0),
-               ver_valor=adm or bool(getattr(current_user, "can_view_values", True)),
-               ver_desp=adm or bool(getattr(current_user, "can_access_expenses", False)))
+    ctx = dict(adm=adm, hoje=hoje, semanas=semanas, mapas=mapas,
+               ver_valor=adm or bool(getattr(current_user, "can_view_values", True)))
     if adm:
         # invoices pendentes; avisa quando duas têm a mesma empresa, o mesmo total e períodos que se cruzam
         pend = Invoice.query.options(db.load_only(Invoice.number, Invoice.company, Invoice.start_date, Invoice.end_date,

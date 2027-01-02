@@ -1,3 +1,4 @@
+v214 - Inicio: retirado o campo Despesas em aberto
 v213 - Inicio: resumo sem espaco vazio em telas medias
 v212 - Painel inicial (visual novo): producao da semana, a receber, sem invoice, payroll, despesas e andamento dos mapas; filtro de datas inclui o ultimo dia inteiro
 v211 - Mapa mostra todas as fotos da caixa (antes max 4); foto abre na propria tela (ESC fecha); busca por caixa nao traz horas

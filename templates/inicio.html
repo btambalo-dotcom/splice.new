@@ -26,11 +26,6 @@
     <span>Payroll a pagar</span><strong>{{ dinheiro(pay_v) }}</strong><small>{% if pay_n %}{{ pay_n }} folha{{ 's' if pay_n != 1 }}{% if pay_d %}, vence {{ dia(pay_d) }}{% endif %}{% else %}Nenhuma folha pendente{% endif %}</small>
   </a>
   {% endif %}
-  {% if ver_desp %}
-  <a href="{{ url_for('expenses') }}">
-    <span>Despesas em aberto</span><strong>{{ dinheiro(desp_v) }}</strong><small>{{ '{:,}'.format(desp_n) }} despesa{{ 's' if desp_n != 1 }} sem baixa</small>
-  </a>
-  {% endif %}
 </section>
 
 <div class="in-colunas">
