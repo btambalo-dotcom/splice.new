@@ -9,6 +9,8 @@ import json
 import os
 from fpdf import FPDF
 from werkzeug.utils import secure_filename
+from werkzeug.security import generate_password_hash, check_password_hash
+import secrets
 from io import BytesIO
 import urllib.parse
 import urllib.request
@@ -726,10 +728,17 @@ def enqueue_r2_upload(photo_id: int, key: str, data: bytes, content_type: str, t
 
 
 # --------- Models ---------
+# v207 — senhas criptografadas. PBKDF2 (~103 caracteres) cabe na coluna password VARCHAR(120).
+_PW_METHOD = "pbkdf2:sha256:600000"
+
+def _pw_is_hash(value) -> bool:
+    return bool(re.match(r"^pbkdf2:sha256:\d+\$[^$]+\$[0-9a-f]{64}$", value or ""))
+
+
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
-    password = db.Column(db.String(120), nullable=False)  # simples, sem hash, uso local
+    password = db.Column(db.String(120), nullable=False)  # v207: sempre criptografada (set_password)
     is_admin = db.Column(db.Boolean, default=False)
     is_master_owner = db.Column(db.Boolean, default=False, nullable=False)  # dono master: vê preços reais
     splicer_name = db.Column(db.String(120), nullable=True)  # nome que aparece como Splicer nos lançamentos
@@ -753,6 +762,12 @@ class User(UserMixin, db.Model):
         back_populates="allowed_splicers",
         lazy="select",
     )
+
+    def set_password(self, raw: str) -> None:
+        self.password = generate_password_hash(raw, method=_PW_METHOD)
+
+    def check_password(self, raw: str) -> bool:
+        return _pw_is_hash(self.password) and check_password_hash(self.password, raw or "")
 
 
 class CompanyConfig(db.Model):
@@ -1434,9 +1449,31 @@ with app.app_context():
     # A tabela montagem_entry é criada pelo db.create_all() (só cria se não existir).
 
     # garante usuário padrão
-    if not User.query.filter_by(username="admin").first():
-        db.session.add(User(username="admin", password="admin", is_admin=True, splicer_name="ADMIN"))
+    # v207: só em banco SEM nenhum administrador, e com senha própria (nunca mais admin/admin).
+    if not User.query.filter_by(is_admin=True).first() and not User.query.filter_by(username="admin").first():
+        _first_pw = (os.environ.get("ADMIN_PASSWORD") or "").strip()
+        if not _first_pw:
+            _first_pw = secrets.token_urlsafe(9)
+            print(f"[v207] primeiro administrador criado: usuario admin, senha {_first_pw}", flush=True)
+        _adm = User(username="admin", is_admin=True, splicer_name="ADMIN")
+        _adm.set_password(_first_pw)
+        db.session.add(_adm)
         db.session.commit()
+
+    # v207 — criptografa as senhas que ainda estão em texto puro. Tudo ou nada; as senhas continuam as mesmas.
+    try:
+        _plain = [u for u in User.query.all() if not _pw_is_hash(u.password)]
+        for _u in _plain:
+            _raw = _u.password or ""
+            _u.set_password(_raw)
+            if not _u.check_password(_raw):
+                raise RuntimeError(f"conferencia da senha falhou (usuario id {_u.id})")
+        db.session.commit()
+        if _plain:
+            print(f"[v207] {len(_plain)} senhas criptografadas", flush=True)
+    except Exception as _epw:
+        db.session.rollback()
+        print("[v207] ERRO ao criptografar senhas:", repr(_epw), flush=True)
 
     # v200 — correção pontual idempotente: 67P porta 3 = fibra 15 (tabela 07.07.09),
     # a flag tinha "certo 14" por erro de análise. Só age se achar o valor errado.
@@ -1447,45 +1484,6 @@ with app.app_context():
         db.session.commit()
     except Exception:
         db.session.rollback()
-
-    # v204 — importação pontual do mapa SBNG_007_FDH_06 no projeto LUMUS (id=9,
-    # company FIBER FORCE), idempotente e agrupada por caixa (formato igual ao FDH_07).
-    # Cria o mapa se faltar e lança apenas os pins do data_fdh6.json ainda não lançados.
-    try:
-        _proj6 = Project.query.get(9)
-        if _proj6 and (_proj6.company or "").strip().upper() == "FIBER FORCE":
-            _mp6 = CompanyMap.query.filter_by(company=_proj6.company, name="SBNG_007_FDH_06",
-                                              project_id=_proj6.id).first()
-            if _mp6 is None:
-                _mp6 = CompanyMap(company=_proj6.company, name="SBNG_007_FDH_06",
-                                  project_id=_proj6.id, photo_create_enabled=True)
-                db.session.add(_mp6); db.session.commit()
-            _p6 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data_fdh6.json")
-            _add6 = 0
-            for _it in json.load(open(_p6, encoding="utf-8")):
-                _dev = (_it.get("device") or "").strip()
-                if not _dev:
-                    continue
-                _ex = Record.query.filter(Record.map == _mp6.name, Record.company == _mp6.company,
-                        _dev_norm_sql(Record.device) == _dev_norm(_dev),
-                        Record.project_id == _mp6.project_id).first()
-                if _ex:
-                    continue
-                db.session.add(Record(map=_mp6.name, company=_mp6.company, project_id=_mp6.project_id,
-                    device=_dev, type=(_it.get("type") or "OTE"), splices=0, splicer="", created_date=None,
-                    latitude=float(_it["lat"]), longitude=float(_it["lng"]),
-                    device_info=(_it.get("device_info") or None),
-                    splitter_name=(_it.get("splitter_name") or None),
-                    pon_name=(_it.get("pon_name") or None),
-                    source_from=(_it.get("source_from") or None),
-                    section=(_it.get("section") or None),
-                    geo_address=(_it.get("geo_address") or None)))
-                _add6 += 1
-            db.session.commit()
-            print(f"[v204] FDH_06 map_id={_mp6.id} proj={_mp6.project_id} novos_pins={_add6}", flush=True)
-    except Exception as _e6:
-        db.session.rollback()
-        print("[v204] FDH_06 import ERRO:", repr(_e6), flush=True)
 
     # v205 — correção pontual dos lançamentos de 21/12/2026 do FDH_06 (LUMUS):
     # eram 10 caixas e havia 11 lançamentos (4 em dobro, 3 caixas sem lançamento).
@@ -1785,6 +1783,35 @@ with app.app_context():
         pass
 
 # --------- Login ---------
+# v207 — limite de tentativas (memória: o Render roda 1 processo só)
+_LOGIN_WINDOW = 15 * 60
+_LOGIN_MAX_PAIR, _LOGIN_MAX_IP, _LOGIN_MAX_USER = 8, 40, 60
+_login_fails = {}
+_login_lock = threading.Lock()
+
+def _login_keys(username):
+    ip = (request.headers.get("X-Forwarded-For", "") or request.remote_addr or "").split(",")[0].strip()[:60]
+    u = (username or "").lower()[:80]
+    return [(("p", ip, u), _LOGIN_MAX_PAIR), (("i", ip), _LOGIN_MAX_IP), (("u", u), _LOGIN_MAX_USER)]
+
+def _login_blocked(username) -> bool:
+    now = time.time()
+    with _login_lock:
+        for k in [k for k, v in _login_fails.items() if not v or now - v[-1] > _LOGIN_WINDOW]:
+            _login_fails.pop(k, None)
+        return any(len([t for t in _login_fails.get(k, []) if now - t <= _LOGIN_WINDOW]) >= mx
+                   for k, mx in _login_keys(username))
+
+def _login_failed(username):
+    now = time.time()
+    with _login_lock:
+        for k, _mx in _login_keys(username):
+            _login_fails[k] = [t for t in _login_fails.get(k, []) if now - t <= _LOGIN_WINDOW][-99:] + [now]
+
+def _login_ok(username):
+    with _login_lock:
+        _login_fails.pop(_login_keys(username)[0][0], None)
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if current_user.is_authenticated:
@@ -1794,8 +1821,13 @@ def login():
         username = (request.form.get("username") or "").strip()
         password = (request.form.get("password") or "").strip()
 
+        if _login_blocked(username):
+            flash("Muitas tentativas erradas. Aguarde 15 minutos e tente de novo.", "danger")
+            return render_template("login.html"), 429
+
         user = User.query.filter_by(username=username).first()
-        if user and user.password == password:
+        if user and user.check_password(password):
+            _login_ok(username)
             if not getattr(user, 'is_active', True):
                 flash("Usuário desativado. Contate o administrador.", "danger")
                 return render_template("login.html")
@@ -1807,9 +1839,9 @@ def login():
                 db.session.rollback()
             _audit("Entrou", user=user)
             flash("Login realizado com sucesso.", "success")
-            next_page = request.args.get("next")
-            return redirect(next_page or url_for("index"))
+            return redirect(_safe_next(request.args.get("next")) or url_for("index"))
 
+        _login_failed(username)
         flash("Usuário ou senha inválidos.", "danger")
 
     return render_template("login.html")
@@ -3205,6 +3237,7 @@ def photo_file(photo_id: int):
     - suporta fotos antigas no banco (BLOB) e novas no R2 (r2_key)
     """
     photo = RecordPhoto.query.get_or_404(photo_id)
+    ensure_record_access(photo.record)
 
     want_thumb = (request.args.get("size") == "thumb")
 
@@ -3213,7 +3246,7 @@ def photo_file(photo_id: int):
     if request.headers.get("If-None-Match") == etag:
         resp = make_response("", 304)
         resp.headers["ETag"] = etag
-        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
         return resp
 
     def get_original_bytes() -> tuple[bytes, str]:
@@ -3284,7 +3317,7 @@ def photo_file(photo_id: int):
         conditional=True,
     )
     resp.headers["ETag"] = etag
-    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
     return resp
 
 
@@ -3297,7 +3330,7 @@ def photo_file(photo_id: int):
     )
     if etag:
         resp.headers["ETag"] = etag
-    resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
     return resp
 
 
@@ -3312,10 +3345,7 @@ def photo_thumb(pid: int):
     Para manter compatibilidade e evitar BuildError, essa rota apenas
     reutiliza a lógica de `photo_file` com size=thumb.
     """
-    # Repassa para a rota principal de foto, forçando ?size=thumb
-    # (não faz redirect para simplificar)
-    with current_app.test_request_context(query_string={"size": "thumb"}):
-        return photo_file(pid)
+    return redirect(url_for("photo_file", photo_id=pid, size="thumb"))
 
 @app.route("/record/<int:rid>/photos", methods=["POST"])
 @login_required
@@ -3465,6 +3495,7 @@ def record_photos_zip(rid):
     In that case, we fetch the original bytes from Cloudflare R2 using photo.r2_key.
     """
     record = Record.query.get_or_404(rid)
+    ensure_record_access(record)
 
     photos = (
         db.session.query(RecordPhoto)
@@ -4687,7 +4718,7 @@ def settings_backup_db():
 
 
 @app.route("/settings/company/add", methods=["POST"])
-@login_required
+@admin_required
 def settings_company_add():
     name = (request.form.get("name") or "").strip()
     included_raw = request.form.get("included_splices") or "0"
@@ -5284,6 +5315,7 @@ def settings_map_access(map_id):
         not getattr(current_user, "is_company_owner", False)
     ):
         abort(403)
+    ensure_map_access(mp)
 
     # Lista de possíveis splicers: todos os usuários não-admin
     splicers = (
@@ -5319,7 +5351,7 @@ def settings_map_access(map_id):
 
 
 @app.route("/settings/device/add", methods=["POST"])
-@login_required
+@admin_required
 def settings_device_add():
     name = (request.form.get("name") or "").strip()
     company = (request.form.get("company") or "").strip() or None
@@ -5405,7 +5437,7 @@ def settings_device_delete(did: int):
 
 
 @app.route("/settings/tier/add", methods=["POST"])
-@login_required
+@admin_required
 def settings_tier_add():
     company = (request.form.get("company") or "").strip() or None
     project_id_raw = (request.form.get("project_id") or "").strip()
@@ -5620,13 +5652,15 @@ def manage_users():
             company_name = None
             can_access_expenses = False
 
-        if not username or not password:
-            flash("Usuário e senha são obrigatórios.", "danger")
+        user = User.query.filter_by(username=username).first() if username else None
+        # v207: ao editar, senha em branco mantém a atual
+        if not username or (not password and user is None):
+            flash("Usuário e senha são obrigatórios para criar um usuário.", "danger")
             return redirect(url_for("manage_users"))
 
-        user = User.query.filter_by(username=username).first()
         if user:
-            user.password = password
+            if password:
+                user.set_password(password)
             user.splicer_name = splicer_name
             user.company_name = company_name
             user.is_company_owner = is_company_owner
@@ -5640,7 +5674,6 @@ def manage_users():
         else:
             user = User(
                 username=username,
-                password=password,
                 splicer_name=splicer_name,
                 company_name=company_name,
                 is_company_owner=is_company_owner,
@@ -5652,6 +5685,7 @@ def manage_users():
                 can_montagem=can_montagem,
                 is_construcao=is_construcao,
             )
+            user.set_password(password)
             db.session.add(user)
         db.session.commit()
         flash("Usuário salvo com sucesso.", "success")
@@ -5868,7 +5902,9 @@ def invoices_list():
     if status_filter in ("pending", "paid"):
         query = query.filter(Invoice.status == status_filter)
     invoices = query.all()
-    return render_template("invoices.html", invoices=invoices, status_filter=status_filter)
+    dup_inv = db.session.get(Invoice, request.args.get("dup", type=int) or 0)
+    return render_template("invoices.html", invoices=invoices, status_filter=status_filter,
+                           dup_inv=dup_inv, dup_again=request.args.get("again") or "")
 
 @app.route("/invoice/<int:iid>/pdf")
 @login_required
@@ -5912,16 +5948,18 @@ def _pdf_safe(text) -> str:
     nfd = _ud.normalize("NFD", str(text))
     return nfd.encode("ascii", "ignore").decode("ascii")
 
-@app.route("/export/invoice")
-@login_required
+@app.route("/export/invoice", methods=["GET", "POST"])
+@admin_required
 def export_invoice():
     """Gera uma invoice (nota de cobrança) em PDF para o intervalo de datas e filtros informados.
 
     A invoice contém: nome do mapa, número do dispositivo, número de fusões,
     valor do dispositivo e total, somados por mapa/dispositivo no período.
     """
-    if _hide_people():
-        return "Acesso negado.", 403
+    # v207 — abrir o link não cria mais invoice; só o botão (POST)
+    if request.method != "POST":
+        flash("Use o botão Generate invoice na tela Produção.", "warning")
+        return redirect(url_for("index", **request.args.to_dict()))
     # mesmos filtros do index / export_pdf
     company_filter = request.args.get("company") or None
     splicer_filter = request.args.get("splicer") or None
@@ -6075,6 +6113,15 @@ def export_invoice():
     # persist invoice for accounting (PDF será salvo no banco para visualizar depois)
     inv_start_date = start_dt.date() if start_dt else None
     inv_end_date = end_dt.date() if end_dt else None
+
+    # v207 — não repete: mesma empresa, período e total já gerados → mostra a existente
+    if request.form.get("force") != "1":
+        for _old in Invoice.query.filter(Invoice.company == (company_filter or ""),
+                                         Invoice.start_date == inv_start_date,
+                                         Invoice.end_date == inv_end_date).order_by(Invoice.id.desc()).all():
+            if abs(float(_old.total_usd or 0) - float(total_invoice or 0)) < 0.005:
+                return redirect(url_for("invoices_list", dup=_old.id, again=request.query_string.decode("utf-8", "ignore")))
+
     inv_rec = Invoice(
         number=inv_number,
         company=company_filter or "",
@@ -6218,13 +6265,8 @@ def export_invoice():
     inv_rec.pdf_data = pdf_bytes
     db.session.commit()
 
-    download = (request.args.get('download') or '').lower() in ('1', 'true', 'yes')
-    return send_file(
-        BytesIO(pdf_bytes),
-        as_attachment=download,
-        download_name=inv_rec.pdf_filename or "invoice.pdf",
-        mimetype="application/pdf",
-    )
+    # v207 — abre o PDF salvo; atualizar a página não cria outra invoice
+    return redirect(url_for("invoice_pdf", iid=inv_rec.id))
 
 
 # ═══════════════════════════════════════════════════════
@@ -7284,12 +7326,36 @@ def _current_user_company_name():
 
 
 
+def _same_company(a, b) -> bool:
+    n = lambda x: " ".join((x or "").replace("\xa0", " ").split()).casefold()
+    return bool(n(a)) and n(a) == n(b)
+
+
+def ensure_record_access(rec):
+    """v207 — quem pode ver a caixa e as fotos dela: admin, o próprio splicer, ou quem tem acesso ao mapa."""
+    if getattr(current_user, "is_admin", False):
+        return
+    me = getattr(current_user, "splicer_name", None) or current_user.username
+    if (rec.splicer or "") == me and not getattr(current_user, "is_company_owner", False):
+        return
+    mp = None
+    if rec.map:
+        q = CompanyMap.query.filter_by(name=rec.map, company=rec.company)
+        if rec.project_id is not None:
+            mp = q.filter_by(project_id=rec.project_id).first()
+        mp = mp or q.first()
+    if mp is not None:
+        ensure_map_access(mp)
+    elif not _same_company(_current_user_company_name(), rec.company):
+        abort(403)
+
+
 def ensure_map_access(mp: CompanyMap):
     """Garante que o usuário logado pode acessar o mapa informado.
 
     Regras:
     - Admin: acesso total;
-    - Dono da empresa (is_company_owner): acesso total;
+    - Dono da empresa (is_company_owner): mapas da própria empresa;
     - Caso exista pelo menos um splicer configurado em mp.allowed_splicers,
       somente usuários presentes nessa lista podem acessar;
     - Caso não exista nenhum splicer configurado, qualquer usuário autenticado
@@ -7304,8 +7370,14 @@ def ensure_map_access(mp: CompanyMap):
             abort(403)
         return
 
-    # Admin ou dono da empresa: acesso total
-    if getattr(current_user, "is_admin", False) or getattr(current_user, "is_company_owner", False):
+    # Admin: acesso total
+    if getattr(current_user, "is_admin", False):
+        return
+
+    # v207 — dono de empresa: só os mapas da própria empresa
+    if getattr(current_user, "is_company_owner", False):
+        if not _same_company(_current_user_company_name(), mp.company):
+            abort(403)
         return
 
     # Se houver lista de splicers configurada, exige que o usuário esteja nela
@@ -10108,7 +10180,7 @@ def auto_photo_global_launch():
 
 
 @app.route("/api/records/<int:record_id>/fix-test-levels", methods=["POST"])
-@login_required
+@admin_required
 def fix_test_levels(record_id):
     """Corrige ou redefine o test_levels de um record.
     Body JSON: {"levels": "-15.21,-15.46,-15.45"}  ou {"levels": ""} para limpar.
@@ -12035,6 +12107,7 @@ def api_map_bulk_device_info(map_id):
 _BLE_DEBUG = {}
 
 @app.route("/api/debug/ble", methods=["POST", "GET"])
+@login_required
 def api_debug_ble():
     """v176/180 — diagnóstico temporário do Bluetooth da impressora (guarda por fase: print, probe, connect)."""
     if request.method == "POST":

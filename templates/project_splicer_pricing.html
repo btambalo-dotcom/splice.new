@@ -254,7 +254,7 @@ const PRICING_DATA = {
 
 const ALL_SPLICERS = [
 {% for u in all_splicers %}
-  { id: {{ u.id }}, name: {{ (u.splicer_name or u.username) | tojson }}, assigned_pricing_id: {% for a in all_assignments %}{% if a.user_id == u.id %}{{ a.pricing_id }}{% endif %}{% endfor %} || null }{% if not loop.last %},{% endif %}
+  { id: {{ u.id }}, name: {{ (u.splicer_name or u.username) | tojson }}, assigned_pricing_id: {{ (all_assignments | selectattr('user_id', 'equalto', u.id) | map(attribute='pricing_id') | list | first) | default(none) | tojson }} }{% if not loop.last %},{% endif %}
 {% endfor %}
 ];
 

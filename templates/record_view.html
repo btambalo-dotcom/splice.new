@@ -227,6 +227,7 @@ document.addEventListener('DOMContentLoaded', function () {
   const container = document.getElementById('test-levels-container');
 
   function buildInputs() {
+    if (!container) return; // CAN não tem teste
     container.innerHTML = '';
     const levels = (existingLevelsCsv || '').split(',').map(s => s.trim()).filter(s => s.length > 0);
     const n = Math.max(totalSplices || 0, levels.length || 0);
@@ -278,7 +279,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   const form = document.getElementById('test-form');
-  form.addEventListener('submit', async function (ev) {
+  if (form) form.addEventListener('submit', async function (ev) {
     ev.preventDefault();
 
     const inputs = Array.from(document.querySelectorAll('.test-level-input'));

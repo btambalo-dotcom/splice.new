@@ -4,6 +4,17 @@
 {% block content %}
 <h3 class="mb-3">Invoices</h3>
 
+{% if dup_inv %}
+<div class="alert alert-warning">
+  <div class="mb-2">A invoice <b>{{ dup_inv.number }}</b> já existe para {{ dup_inv.company }}, com o mesmo período e o mesmo total ($ {{ '%.2f'|format(dup_inv.total_usd or 0) }}). Nenhuma nova foi criada.</div>
+  <a class="btn btn-sm btn-dark" href="{{ url_for('invoice_pdf', iid=dup_inv.id) }}" target="_blank">Abrir a existente</a>
+  <form method="post" action="{{ url_for('export_invoice') }}?{{ dup_again }}" class="d-inline ms-1">
+    <input type="hidden" name="force" value="1">
+    <button class="btn btn-sm btn-outline-dark" type="submit">Gerar outra mesmo assim</button>
+  </form>
+</div>
+{% endif %}
+
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
     <a href="{{ url_for('invoices_list') }}" class="btn btn-sm {% if not status_filter %}btn-primary{% else %}btn-outline-primary{% endif %}">All</a>

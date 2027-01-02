@@ -96,10 +96,10 @@
        href="{{ url_for('export_pdf', company=company_filter, splicer=splicer_filter, map=map_filter, start=start, end=end, no_values=1) }}">
       PDF sem valores
     </a>
-    <a class="btn btn-sm btn-warning me-2"
-       href="{{ url_for('export_invoice', company=company_filter, splicer=splicer_filter, map=map_filter, start=start, end=end) }}">
-      Generate invoice (PDF)
-    </a>
+    <form method="post" class="d-inline" onsubmit="this.querySelector('button').disabled=true"
+          action="{{ url_for('export_invoice', company=company_filter, splicer=splicer_filter, map=map_filter, start=start, end=end) }}">
+      <button class="btn btn-sm btn-warning me-2" type="submit">Generate invoice (PDF)</button>
+    </form>
     <a class="btn btn-sm btn-success me-2"
        href="{{ url_for('export_excel', company=company_filter, splicer=splicer_filter, map=map_filter, start=start, end=end) }}">
       Export Excel
