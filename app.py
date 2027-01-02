@@ -3131,6 +3131,8 @@ def index():
         hq = hq.filter(HourRecord.splicer == splicer_filter)
     if map_filter:
         hq = hq.filter(HourRecord.map_name.ilike(f"%{map_filter}%"))
+    if device_filter:   # v211: buscar uma caixa não traz mais todas as horas junto
+        hq = hq.filter(HourRecord.description.ilike(f"%{device_filter}%"))
     if start_raw:
         try:
             hq = hq.filter(HourRecord.created_date >= datetime.fromisoformat(start_raw))
@@ -7942,11 +7944,11 @@ def api_map_records(map_id):
     data = []
     for r in query.order_by(Record.id.asc()).all():
         # Separamos miniaturas de lançamento e de teste para mostrar no popup do mapa
-        device_photos = [p for p in r.photos if not getattr(p, "is_test", False) and not (p.filename or "").startswith(("placed__", "t1577__"))][:4]
+        device_photos = [p for p in r.photos if not getattr(p, "is_test", False) and not (p.filename or "").startswith(("placed__", "t1577__"))]
         t1577_photos  = [p for p in r.photos if not getattr(p, "is_test", False) and (p.filename or "").startswith("t1577__")]
         # v146 — todas as fotos de teste (antes cortava em 4 e parecia que as outras não tinham subido)
         test_photos   = sorted([p for p in r.photos if getattr(p, "is_test", False)], key=lambda p: p.id)
-        placed_photos = [p for p in r.photos if not getattr(p, "is_test", False) and (p.filename or "").startswith("placed__")][:4]
+        placed_photos = [p for p in r.photos if not getattr(p, "is_test", False) and (p.filename or "").startswith("placed__")]
         device_type = (r.type or "OTE").strip() or "OTE"
 
         data.append({
