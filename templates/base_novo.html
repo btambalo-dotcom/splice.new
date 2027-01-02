@@ -18,10 +18,11 @@
     <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='icons/icon-32.png') }}">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     {% filter visual_novo %}{% block extra_head %}{% endblock %}{% endfilter %}
-    <link href="{{ url_for('static', filename='css/novo.css') }}?v=210" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/novo.css') }}?v=212" rel="stylesheet">
   </head>
   {# Menu único: a mesma lista serve a barra lateral (computador) e a tela Menu (celular) #}
   {% set grupos = [] %}
+  {% set tem_inicio = current_user.is_authenticated and not (is_cons or is_mont or is_dono) %}
   {% if current_user.is_authenticated %}
     {% if is_cons %}
       {% set _ = grupos.append(('Campo', [('Mapas', url_for('my_maps'), ['my_maps','map_view'])])) %}
@@ -63,7 +64,8 @@
   <body class="ui-novo ep-{{ ep }}{% if current_user.is_authenticated %} com-menu{% endif %}">
     {% if current_user.is_authenticated %}
     <nav class="nv-lado" aria-label="Menu principal">
-      <a class="nv-marca" href="{{ url_for('montador_home') if is_mont else (url_for('my_maps') if is_cons else url_for('index')) }}"><img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" width="30" height="30">SPLICER</a>
+      <a class="nv-marca" href="{{ url_for('montador_home') if is_mont else (url_for('my_maps') if is_cons else (url_for('inicio') if tem_inicio else url_for('index'))) }}"><img src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" width="30" height="30">SPLICER</a>
+      {% if tem_inicio %}<div class="nv-grupo"><a href="{{ url_for('inicio') }}"{% if ep == 'inicio' %} aria-current="page"{% endif %}>Início</a></div>{% endif %}
       {% for nome, itens in grupos %}
       <div class="nv-grupo"><div class="nv-nome">{{ nome }}</div>
         {% for t, u, eps in itens %}<a href="{{ u }}"{% if ep in eps %} aria-current="page"{% endif %}>{{ t }}</a>{% endfor %}
@@ -87,6 +89,7 @@
       {% if is_mont %}
       <a href="{{ url_for('montador_home') }}" aria-current="page">{{ ic('<path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/>') }}Montagem</a>
       {% else %}
+      {% if tem_inicio %}<a href="{{ url_for('inicio') }}"{% if ep == 'inicio' %} aria-current="page"{% endif %}>{{ ic('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>') }}Início</a>{% endif %}
       <a href="{{ url_for('my_maps') }}"{% if ep in ('my_maps','map_view') %} aria-current="page"{% endif %}>{{ ic('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>') }}Mapas</a>
       {% if not is_cons %}
       <a href="{{ url_for('index') }}"{% if ep == 'index' %} aria-current="page"{% endif %}>{{ ic('<path d="M4 6h16M4 12h16M4 18h10"/>') }}Produção</a>
@@ -108,7 +111,7 @@
     {% endif %}
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="{{ url_for('static', filename='js/lang.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/novo.js') }}?v=210"></script>
+    <script src="{{ url_for('static', filename='js/novo.js') }}?v=212"></script>
 {% include '_base_scripts.html' %}
     {% block extra_js %}{% endblock %}
   </body>

@@ -1926,8 +1926,10 @@ def login():
             except Exception:
                 db.session.rollback()
             _audit("Entrou", user=user)
-            flash("Login realizado com sucesso.", "success")
-            resp = redirect(_safe_next(request.args.get("next")) or url_for("index"))
+            vis = request.form.get("visual") or request.cookies.get("visual")
+            if vis != "novo":
+                flash("Login realizado com sucesso.", "success")
+            resp = redirect(_safe_next(request.args.get("next")) or url_for("index", **({"source": "app"} if vis == "novo" else {})))
             return _com_visual(resp, request.form["visual"]) if request.form.get("visual") in ("novo", "antigo") else resp
 
         _login_failed(username)
@@ -3044,6 +3046,111 @@ def _inject_hide_people():
     return {"hide_splicer": _hide_people(), "is_cons": _is_construcao_only()}
 
 
+# --------- v212: painel inicial (visual novo) ---------
+def _hoje_local() -> date:
+    """Data de hoje na Flórida (o servidor roda em UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.now(ZoneInfo("America/New_York")).date()
+    except Exception:
+        return (datetime.utcnow() - timedelta(hours=5)).date()
+
+
+def _producao_cond():
+    """Mesmo critério da tela Produção: caixa que já virou lançamento."""
+    return ((Record.splices > 0) | (Record.total_usd > 0) | (Record.price_device_usd > 0)
+            | (Record.price_splices_usd > 0) | (Record.ribbon_count.isnot(None)))
+
+
+@app.route("/inicio")
+@login_required
+def inicio():
+    """Resumo do dia a dia. Somente leitura: não grava nada."""
+    adm = bool(getattr(current_user, "is_admin", False))
+    if not _ui_novo() or (not adm and getattr(current_user, "is_company_owner", False)):
+        return redirect(url_for("index"))
+    eu = getattr(current_user, "splicer_name", None) or current_user.username
+    hoje = _hoje_local()
+    dom = hoje - timedelta(days=(hoje.weekday() + 1) % 7)      # semana de domingo a sábado
+    ini = dom - timedelta(weeks=7)
+    dt = lambda d: datetime(d.year, d.month, d.day)
+
+    # produção por semana (caixas + horas)
+    semanas = [dict(ini=ini + timedelta(weeks=i), fim=ini + timedelta(weeks=i, days=6), n=0, v=0.0) for i in range(8)]
+    rq = db.session.query(Record.created_date, Record.total_usd).filter(
+        _producao_cond(), Record.created_date >= dt(ini), Record.created_date < dt(dom + timedelta(days=7)))
+    hq = db.session.query(HourRecord.created_date, HourRecord.total_usd).filter(
+        HourRecord.created_date >= dt(ini), HourRecord.created_date < dt(dom + timedelta(days=7)))
+    if not adm:
+        rq, hq = rq.filter(Record.splicer == eu), hq.filter(HourRecord.splicer == eu)
+    for d, v in rq.all() + hq.all():
+        w = semanas[(d.date() - ini).days // 7]
+        w["n"] += 1
+        w["v"] += float(v or 0)
+
+    # mapas ativos: mesmas contas da tela do mapa (só caixas com coordenada)
+    mq = CompanyMap.query.filter(or_(CompanyMap.is_active.is_(None), CompanyMap.is_active == True))
+    if not adm:
+        mq = mq.filter(or_(~CompanyMap.allowed_splicers.any(), CompanyMap.allowed_splicers.any(id=current_user.id)))
+    tipo = func.upper(func.trim(func.coalesce(Record.type, "")))
+    testavel = ~(tipo.in_(["S", "SPLITTER", "D", "BS"]) | tipo.like("CAN%"))
+    soma = lambda c: func.sum(case((c, 1), else_=0))
+    cont = {(m, c): r for m, c, *r in db.session.query(
+        Record.map, Record.company, func.count(Record.id), soma(_producao_cond()), soma(Record.is_placed.is_(True)),
+        soma(testavel), soma(testavel & Record.test_done.is_(True)))
+        .filter(Record.latitude.isnot(None), Record.longitude.isnot(None)).group_by(Record.map, Record.company).all()}
+    mapas = []
+    for m in mq.order_by(CompanyMap.company, CompanyMap.name).all():
+        t, f, sb, tt, td = [int(x or 0) for x in cont.get((m.name, m.company), (0, 0, 0, 0, 0))]
+        if t:
+            mapas.append(dict(id=m.id, nome=m.name, empresa=m.company, total=t, feitas=f, subidas=sb, testaveis=tt, testadas=td))
+
+    eq = db.session.query(func.count(Expense.id), func.sum(Expense.amount)).filter(Expense.paid == False)
+    if not adm:
+        eq = eq.filter(Expense.user_id == current_user.id)
+    desp_n, desp_v = eq.one()
+    ctx = dict(adm=adm, hoje=hoje, semanas=semanas, mapas=mapas, desp_n=int(desp_n or 0), desp_v=float(desp_v or 0),
+               ver_valor=adm or bool(getattr(current_user, "can_view_values", True)),
+               ver_desp=adm or bool(getattr(current_user, "can_access_expenses", False)))
+    if adm:
+        # invoices pendentes; avisa quando duas têm a mesma empresa, o mesmo total e períodos que se cruzam
+        pend = Invoice.query.options(db.load_only(Invoice.number, Invoice.company, Invoice.start_date, Invoice.end_date,
+                                                  Invoice.total_usd, Invoice.created_at, Invoice.status)) \
+            .filter(Invoice.status != "paid").order_by(Invoice.created_at).all()
+        rep = []
+        for i, a in enumerate(pend):
+            for b in pend[i + 1:]:
+                if (_same_company(a.company, b.company) and abs((a.total_usd or 0) - (b.total_usd or 0)) < 0.005
+                        and a.start_date and a.end_date and b.start_date and b.end_date
+                        and a.start_date <= b.end_date and b.start_date <= a.end_date):
+                    rep.append((a, b))
+        # produção dos últimos 60 dias (sem a semana atual) fora do período de qualquer invoice da empresa
+        coberto = {}
+        for c, x, y in db.session.query(Invoice.company, Invoice.start_date, Invoice.end_date).all():
+            coberto.setdefault(c, []).append((x or date.min, y or date.max))
+        fora = {}
+        lim = (dt(hoje - timedelta(days=60)), dt(dom))
+        for c, d, v in (db.session.query(Record.company, Record.created_date, Record.total_usd)
+                        .filter(Record.total_usd > 0, Record.created_date >= lim[0], Record.created_date < lim[1]).all()
+                        + db.session.query(HourRecord.company, HourRecord.created_date, HourRecord.total_usd)
+                        .filter(HourRecord.total_usd > 0, HourRecord.created_date >= lim[0], HourRecord.created_date < lim[1]).all()):
+            dd = d.date()
+            if any(x <= dd <= y for x, y in coberto.get(c, [])):
+                continue
+            w = dd - timedelta(days=(dd.weekday() + 1) % 7)
+            k = fora.setdefault((c or "", w), dict(empresa=c or "", ini=dd, fim=dd, n=0, v=0.0))
+            k["ini"], k["fim"], k["n"], k["v"] = min(k["ini"], dd), max(k["fim"], dd), k["n"] + 1, k["v"] + float(v or 0)
+        pq = db.session.query(func.count(Payroll.id), func.sum(func.coalesce(Payroll.splicer_cost_usd, Payroll.total_amount_usd)),
+                              func.min(Payroll.due_date)).filter(Payroll.status == "pending").one()
+        flags = db.session.query(CompanyMap.id, CompanyMap.name, func.count(FiberFlag.id)).join(
+            FiberFlag, FiberFlag.map_id == CompanyMap.id).filter(FiberFlag.resolved_at.is_(None)).group_by(CompanyMap.id, CompanyMap.name).all()
+        ctx.update(pend=pend, pend_v=sum(float(i.total_usd or 0) for i in pend), rep=rep,
+                   fora=sorted(fora.values(), key=lambda k: k["ini"], reverse=True), fora_v=sum(k["v"] for k in fora.values()),
+                   pay_n=int(pq[0] or 0), pay_v=float(pq[1] or 0), pay_d=pq[2], flags=flags,
+                   sem_splitter=Record.query.filter(Record.missing_splitter.isnot(None), Record.missing_splitter != "").count())
+    return render_template("inicio.html", **ctx)
+
+
 # --------- Rotas ---------
 @app.route("/", methods=["GET", "POST"])
 @login_required
@@ -3052,6 +3159,9 @@ def index():
     if request.method == "POST":
         flash("A importação de planilha foi desativada neste sistema.", "warning")
         return redirect(url_for("index"))
+    # v212: o app instalado no celular abre em /?source=app
+    if request.args.get("source") == "app" and len(request.args) == 1 and _ui_novo():
+        return redirect(url_for("inicio"))
 
     # filtros vindos da URL
     company_filter = request.args.get("company") or None
@@ -3106,7 +3216,7 @@ def index():
     if end_raw:
         try:
             end_dt = datetime.fromisoformat(end_raw)
-            query = query.filter(Record.created_date <= end_dt)
+            query = query.filter(Record.created_date < end_dt + timedelta(days=1))
         except ValueError:
             pass
 
@@ -3140,7 +3250,7 @@ def index():
             pass
     if end_raw:
         try:
-            hq = hq.filter(HourRecord.created_date <= datetime.fromisoformat(end_raw))
+            hq = hq.filter(HourRecord.created_date < datetime.fromisoformat(end_raw) + timedelta(days=1))
         except ValueError:
             pass
     hour_records = hq.order_by(HourRecord.created_date.desc().nullslast()).all()
@@ -6097,7 +6207,7 @@ def export_invoice():
     if end_raw:
         try:
             end_dt = datetime.fromisoformat(end_raw)
-            query = query.filter(Record.created_date <= end_dt)
+            query = query.filter(Record.created_date < end_dt + timedelta(days=1))
         except ValueError:
             end_dt = None
     else:
@@ -6125,7 +6235,7 @@ def export_invoice():
             pass
     if end_raw:
         try:
-            hq = hq.filter(HourRecord.created_date <= datetime.fromisoformat(end_raw))
+            hq = hq.filter(HourRecord.created_date < datetime.fromisoformat(end_raw) + timedelta(days=1))
         except ValueError:
             pass
     if not getattr(current_user, "is_admin", False):
@@ -6569,7 +6679,7 @@ def api_splicer_margin(pid: int):
         if start_dt:
             q = q.filter(Record.created_date >= start_dt)
         if end_dt:
-            q = q.filter(Record.created_date <= end_dt)
+            q = q.filter(Record.created_date < end_dt + timedelta(days=1))
 
         records = q.all()
         total_splices = sum(r.splices or 0 for r in records)
@@ -6596,7 +6706,7 @@ def api_splicer_margin(pid: int):
     if start_dt:
         q_all = q_all.filter(Record.created_date >= start_dt)
     if end_dt:
-        q_all = q_all.filter(Record.created_date <= end_dt)
+        q_all = q_all.filter(Record.created_date < end_dt + timedelta(days=1))
     for r in q_all.all():
         name = r.splicer or ""
         if name and name not in seen_splicers:
@@ -7064,7 +7174,7 @@ def export_excel():
     if end_raw:
         try:
             end_dt = datetime.fromisoformat(end_raw)
-            query = query.filter(Record.created_date <= end_dt)
+            query = query.filter(Record.created_date < end_dt + timedelta(days=1))
         except ValueError:
             end_dt = None
 
@@ -9084,7 +9194,7 @@ def hour_list():
             pass
     if end_raw:
         try:
-            q = q.filter(HourRecord.created_date <= datetime.fromisoformat(end_raw))
+            q = q.filter(HourRecord.created_date < datetime.fromisoformat(end_raw) + timedelta(days=1))
         except ValueError:
             pass
 

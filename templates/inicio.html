@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}Início · SPLICER{% endblock %}
+{% block content %}
+{% macro dinheiro(v) %}${{ '{:,.2f}'.format(v or 0) }}{% endmacro %}
+{% macro curto(v) %}${{ '{:,.0f}'.format(v or 0) }}{% endmacro %}
+{% macro dia(d) %}{{ d.strftime('%m/%d') if d }}{% endmacro %}
+{% macro pct(a, b) %}{{ (100 * a / b)|round|int if b else 0 }}{% endmacro %}
+{% set at = semanas[-1] %}{% set pas = semanas[-2] %}
+{% set dias = ['segunda','terça','quarta','quinta','sexta','sábado','domingo'] %}
+<header class="in-topo"><h1>Início</h1><p>{{ dias[hoje.weekday()]|capitalize }}, {{ hoje.strftime('%m/%d/%y') }}</p></header>
+
+<section class="card in-resumo" aria-label="Resumo">
+  <a href="{{ url_for('index', start=at.ini, end=at.fim) }}">
+    <span>{{ 'Produção desta semana' if adm else 'Minha produção desta semana' }}</span>
+    <strong>{{ dinheiro(at.v) if ver_valor else at.n ~ (' lançamento' if at.n == 1 else ' lançamentos') }}</strong>
+    <small>{% if ver_valor %}{% if at.n %}{{ at.n }} lançamento{{ 's' if at.n != 1 }}. {% else %}Nada lançado ainda. {% endif %}{% endif %}Semana passada: {{ dinheiro(pas.v) if ver_valor else pas.n }}</small>
+  </a>
+  {% if adm %}
+  <a href="{{ url_for('invoices_list', status='pending') }}">
+    <span>A receber</span><strong>{{ dinheiro(pend_v) }}</strong><small>{{ pend|length }} invoice{{ 's' if pend|length != 1 }} pendente{{ 's' if pend|length != 1 }}</small>
+  </a>
+  <a href="#sem-invoice">
+    <span>Sem invoice</span><strong>{{ dinheiro(fora_v) }}</strong><small>Lançado nos últimos 60 dias</small>
+  </a>
+  <a href="{{ url_for('payroll_list', status='pending') }}">
+    <span>Payroll a pagar</span><strong>{{ dinheiro(pay_v) }}</strong><small>{% if pay_n %}{{ pay_n }} folha{{ 's' if pay_n != 1 }}{% if pay_d %}, vence {{ dia(pay_d) }}{% endif %}{% else %}Nenhuma folha pendente{% endif %}</small>
+  </a>
+  {% endif %}
+  {% if ver_desp %}
+  <a href="{{ url_for('expenses') }}">
+    <span>Despesas em aberto</span><strong>{{ dinheiro(desp_v) }}</strong><small>{{ '{:,}'.format(desp_n) }} despesa{{ 's' if desp_n != 1 }} sem baixa</small>
+  </a>
+  {% endif %}
+</section>
+
+<div class="in-colunas">
+  <div>
+    <section class="card in-bloco">
+      <h2>Produção por semana</h2>
+      {% set maior = semanas|map(attribute='v' if ver_valor else 'n')|max %}
+      <div class="in-graf" role="group" aria-label="Produção das últimas 8 semanas">
+        {% set ns = namespace(topo=false) %}
+        {% for s in semanas %}{% set x = s.v if ver_valor else s.n %}
+        {% set marca = (x == maior and not ns.topo and x > 0) or (loop.last and x > 0) %}{% if x == maior %}{% set ns.topo = true %}{% endif %}
+        <a href="{{ url_for('index', start=s.ini, end=s.fim) }}" aria-label="Semana de {{ dia(s.ini) }} a {{ dia(s.fim) }}: {{ dinheiro(s.v) if ver_valor }}{{ ', ' if ver_valor }}{{ s.n }} lançamentos">
+          <span class="in-dica" aria-hidden="true"><b>{{ dinheiro(s.v) if ver_valor else s.n }}</b>{{ dia(s.ini) }} a {{ dia(s.fim) }}{% if ver_valor %}<br>{{ s.n }} lançamentos{% endif %}</span>
+          <span class="in-area" aria-hidden="true">{% if marca %}<em>{{ curto(x) if ver_valor else x }}</em>{% endif %}<i style="height: {{ (82 * x / maior)|round(1) if maior else 0 }}%"></i></span>
+          <span class="in-eixo" aria-hidden="true">{{ 'Atual' if loop.last else dia(s.ini) }}</span>
+        </a>
+        {% endfor %}
+      </div>
+      <details><summary>Ver em tabela</summary>
+        <table class="in-tab"><thead><tr><th>Semana</th><th class="n">Lançamentos</th>{% if ver_valor %}<th class="n">Valor</th>{% endif %}</tr></thead><tbody>
+        {% for s in semanas|reverse %}<tr><td>{{ dia(s.ini) }} a {{ dia(s.fim) }}</td><td class="n">{{ s.n }}</td>{% if ver_valor %}<td class="n">{{ dinheiro(s.v) }}</td>{% endif %}</tr>{% endfor %}
+        </tbody></table>
+      </details>
+    </section>
+
+    <section class="card in-bloco">
+      <h2>Mapas ativos</h2>
+      {% for m in mapas %}
+      <a class="in-mapa" href="{{ url_for('map_view', map_id=m.id) }}">
+        <span class="in-mnome"><b>{{ m.nome }}</b><small>{{ m.empresa }}</small></span>
+        {% for t, a, b in [('Feitas', m.feitas, m.total), ('Subidas', m.subidas, m.total), ('Testadas', m.testadas, m.testaveis)] %}
+        <span class="in-prog"><span>{{ t }} <b>{{ a ~ ' de ' ~ b if b else 'Não precisa' }}</b></span>{% if b %}<i aria-hidden="true"><u style="width: {{ pct(a, b) }}%"></u></i>{% endif %}</span>
+        {% endfor %}
+      </a>
+      {% else %}<p class="in-nada">Nenhum mapa ativo para você.</p>{% endfor %}
+    </section>
+  </div>
+
+  {% if adm %}
+  <div>
+    <section class="card in-bloco">
+      <h2>Para resolver</h2>
+      {% if not (rep or flags or sem_splitter or fora) %}<p class="in-nada">Nada pendente aqui.</p>{% endif %}
+      <ul class="in-lista">
+        {% for a, b in rep %}
+        <li><a href="{{ url_for('invoices_list', status='pending') }}"><b>Duas invoices iguais?</b><small>{{ a.number }} e {{ b.number }}, {{ a.company }}, {{ dinheiro(a.total_usd) }} cada, para o mesmo período</small></a></li>
+        {% endfor %}
+        {% for i, nome, n in flags %}
+        <li><a href="{{ url_for('map_view', map_id=i) }}"><b>{{ n }} fibra{{ 's' if n != 1 }} errada{{ 's' if n != 1 }} para arrumar</b><small>{{ nome }}</small></a></li>
+        {% endfor %}
+        {% if sem_splitter %}<li><a href="{{ url_for('montagem_admin') }}"><b>{{ sem_splitter }} caixa{{ 's' if sem_splitter != 1 }} sem splitter</b><small>Avisado pelo montador</small></a></li>{% endif %}
+      </ul>
+      {% if fora %}
+      <h3 id="sem-invoice">Lançado e sem invoice</h3>
+      <ul class="in-lista">
+        {% for k in fora %}
+        <li><a href="{{ url_for('index', company=k.empresa, start=k.ini, end=k.fim) }}"><b>{{ k.empresa }}</b><strong>{{ dinheiro(k.v) }}</strong><small>{{ dia(k.ini) }}{% if k.fim != k.ini %} a {{ dia(k.fim) }}{% endif %}, {{ k.n }} lançamento{{ 's' if k.n != 1 }}</small></a></li>
+        {% endfor %}
+      </ul>
+      <p class="in-nota">Nenhuma invoice do SPLICER cobre esses dias. Se você cobrou por outro caminho, pode ignorar.</p>
+      {% endif %}
+    </section>
+
+    <section class="card in-bloco">
+      <h2>Invoices a receber</h2>
+      <ul class="in-lista">
+        {% for i in pend[:8] %}{% set n = (hoje - i.created_at.date()).days if i.created_at else 0 %}
+        <li><a href="{{ url_for('invoices_list', status='pending') }}"><b>{{ i.company }}</b><strong>{{ dinheiro(i.total_usd) }}</strong><small>{{ dia(i.start_date) }} a {{ dia(i.end_date) }}, feita {{ 'hoje' if n <= 0 else 'há ' ~ n ~ (' dia' if n == 1 else ' dias') }}</small></a></li>
+        {% else %}<li class="in-nada">Nenhuma invoice pendente.</li>{% endfor %}
+      </ul>
+      {% if pend|length > 8 %}<a class="in-todas" href="{{ url_for('invoices_list', status='pending') }}">Ver todas as {{ pend|length }}</a>{% endif %}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

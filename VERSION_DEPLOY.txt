@@ -1,3 +1,4 @@
+v212 - Painel inicial (visual novo): producao da semana, a receber, sem invoice, payroll, despesas e andamento dos mapas; filtro de datas inclui o ultimo dia inteiro
 v211 - Mapa mostra todas as fotos da caixa (antes max 4); foto abre na propria tela (ESC fecha); busca por caixa nao traz horas
 v210 - Visual novo: menu cabe em telas baixas
 v209 - Visual novo opcional (escolha no login, tema claro/escuro), visual antigo mantido; corrige excluir linha de HORAS que apagava caixa
