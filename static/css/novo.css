@@ -36,6 +36,12 @@ body.ui-novo{--bs-body-bg:var(--bg);--bs-body-color:var(--ink);--bs-secondary-co
 .nv-pe .nv-conta strong{color:#fff}
 .nv-barra,.ui-novo .pr-lista,.ui-novo .btn.pr-abre{display:none}
 
+@media (min-width:992px) and (max-height:830px){
+  .nv-lado{gap:7px;padding-top:10px;scrollbar-width:none}.nv-lado::-webkit-scrollbar{display:none}
+  .ui-novo .nv-grupo a{padding:3px 10px}.nv-nome{padding-bottom:1px}
+  .nv-pe{padding:6px 10px 10px;font-size:14px}.ui-novo .nv-link{padding:1px 0}
+}
+
 /* componentes do Bootstrap no visual novo */
 .ui-novo .card{--bs-card-bg:var(--card);--bs-card-color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px}
 .ui-novo :is(.bg-dark,.bg-black){background-color:var(--card)!important;color:var(--ink)}
@@ -92,7 +98,7 @@ body.ui-novo{--bs-body-bg:var(--bg);--bs-body-color:var(--ink);--bs-secondary-co
 .pr-topo h1{margin:0}.pr-topo p{margin:5px 0 0;font-size:18px;color:var(--muted)}.pr-topo p strong{color:var(--ink)}
 .pr-botoes{display:flex;flex-wrap:wrap;gap:10px}
 .pr-nota{max-width:260px;padding:8px 12px;font-size:14px;color:var(--muted)}
-.pr-filtros{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.pr-filtros{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;margin-bottom:16px}
 .ui-novo .pr-busca{flex:1 1 220px;width:auto}
 .pr-linha{display:flex!important;flex:3 1 560px;flex-wrap:wrap;gap:10px;align-items:center}
 .ui-novo .pr-linha .form-select{flex:1 1 150px;width:auto}
