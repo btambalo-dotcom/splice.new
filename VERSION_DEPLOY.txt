@@ -1,3 +1,4 @@
+v216 - Limpeza: codigo separado por assunto em splicer/, telas e arquivos sem uso removidos; excluir usuario com historico mostra aviso
 v215 - Producao, Lancar e Mapa mais rapidos no celular: fotos das caixas numa consulta so, arquivos guardados no aparelho, foto reduzida antes do envio, reenvio de foto que falhou
 v214 - Inicio: retirado o campo Despesas em aberto
 v213 - Inicio: resumo sem espaco vazio em telas medias
