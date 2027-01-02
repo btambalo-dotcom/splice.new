@@ -1,3 +1,4 @@
+v208 - Copia conferida das fotos do banco para o Cloudflare (Configuracoes > Sistema); nao apaga nada
 v207 - Seguranca: senhas criptografadas, limite de tentativas, precos/invoice so admin, fotos e mapas so com acesso; corrige tabelas de splicer, zoom na CAN e invoice repetida
 v206 - FDH_06: apaga 10 lancamentos de 21/12 e mapa repetido (WIRED 3); Foto Auto separa por splitter + local e nao troca OTE por CAN
 v205 - FDH_06 21/12: 11 lancamentos -> 10 caixas (fotos na caixa certa, nomes do projeto, remove repetido 2812)

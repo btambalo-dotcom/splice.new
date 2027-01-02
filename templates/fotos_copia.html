@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Cópia das fotos · SPLICER{% endblock %}
+{% block extra_head %}{% if st.running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block content %}
+<h3 class="mb-1">Cópia das fotos no Cloudflare</h3>
+<p class="text-secondary">Confere todas as fotos e copia as que faltam. Nada é apagado do banco.</p>
+<div class="card p-4 mb-3">
+  <div>Total de fotos: <b>{{ total }}</b></div>
+  <div>Marcadas com cópia: <b>{{ with_key }}</b></div>
+  <div>Sem cópia: <b>{{ total - with_key }}</b></div>
+</div>
+{% if not enabled %}
+<div class="alert alert-danger">O Cloudflare R2 não está configurado neste servidor.</div>
+{% else %}
+<div class="card p-4">
+  <div>Situação: <b>{{ st.phase }}</b></div>
+  {% if st.todo is not none %}<div>Copiadas agora: <b>{{ st.done }}</b> de <b>{{ st.todo }}</b> · Falhas: <b>{{ st.failed }}</b></div>{% endif %}
+  {% if st.missing is not none %}<div>Marcadas, mas o arquivo não estava no Cloudflare: <b>{{ st.missing }}</b></div>{% endif %}
+  {% if st.lost is not none %}<div>Sem imagem no banco e sem arquivo no Cloudflare: <b>{{ st.lost|length }}</b>{% if st.lost %} <span class="small">(fotos {{ st.lost[:60]|join(', ') }})</span>{% endif %}</div>{% endif %}
+  {% for e in st.errors %}<div class="small text-warning">{{ e }}</div>{% endfor %}
+  {% if not st.running %}
+  <form method="post" class="mt-3"><button class="btn btn-primary" type="submit">Conferir e copiar fotos</button></form>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

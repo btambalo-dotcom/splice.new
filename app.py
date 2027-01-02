@@ -8497,6 +8497,92 @@ def admin_ai_ping():
         return jsonify({"ok": False, "error": str(e)})
 
 
+# ===================== v208: cópia das fotos do banco para o R2 =====================
+_fotos_lock = threading.Lock()
+_fotos_st = {"running": False, "phase": "parado", "todo": None, "done": 0, "failed": 0,
+             "missing": None, "lost": None, "errors": []}
+
+
+def _fotos_copia_run():
+    """Confere todas as fotos no R2 e envia as que faltam. NUNCA apaga nem altera a imagem no banco;
+    só grava r2_key, e só depois de conferir que o arquivo enviado é igual ao original."""
+    st = _fotos_st
+    try:
+        with app.app_context():
+            c, bucket = r2_client(), r2_bucket()
+            sizes, token = {}, None
+            while True:
+                kw = {"Bucket": bucket}
+                if token:
+                    kw["ContinuationToken"] = token
+                resp = c.list_objects_v2(**kw)
+                for o in resp.get("Contents", []) or []:
+                    sizes[o["Key"]] = int(o.get("Size") or 0)
+                if not resp.get("IsTruncated"):
+                    break
+                token = resp.get("NextContinuationToken")
+
+            rows = db.session.query(RecordPhoto.id, RecordPhoto.r2_key,
+                                    func.length(RecordPhoto.data)).order_by(RecordPhoto.id).all()
+            db.session.remove()
+            absent = [(i, k, n) for i, k, n in rows if not k or not sizes.get(k)]
+            st["missing"] = sum(1 for _i, k, _n in absent if k)
+            st["lost"] = [i for i, _k, n in absent if not n]
+            todo = [i for i, _k, n in absent if n]
+            st["todo"], st["phase"] = len(todo), "copiando"
+
+            for pid in todo:
+                try:
+                    row = db.session.query(RecordPhoto.record_id, RecordPhoto.filename, RecordPhoto.content_type,
+                                           RecordPhoto.r2_key, RecordPhoto.data).filter(RecordPhoto.id == pid).first()
+                    if row is None:      # apagada enquanto rodava
+                        st["done"] += 1
+                        continue
+                    data = bytes(row.data)
+                    key = row.r2_key or r2_key_for_record_photo(row.record_id, row.filename)
+                    r2_put_bytes(key, data, content_type=row.content_type or "image/jpeg")
+                    if hashlib.sha256(r2_get_bytes(key)).digest() != hashlib.sha256(data).digest():
+                        raise RuntimeError("arquivo enviado diferente do original")
+                    if not row.r2_key:
+                        RecordPhoto.query.filter(RecordPhoto.id == pid, or_(RecordPhoto.r2_key.is_(None), RecordPhoto.r2_key == "")) \
+                            .update({RecordPhoto.r2_key: key}, synchronize_session=False)
+                        db.session.commit()
+                    st["done"] += 1
+                except Exception as e:
+                    db.session.rollback()
+                    st["failed"] += 1
+                    if len(st["errors"]) < 10:
+                        st["errors"].append(f"foto {pid}: {type(e).__name__}: {str(e)[:150]}")
+                finally:
+                    db.session.remove()
+                time.sleep(0.02)
+            st["phase"] = "concluído" if not st["failed"] else "concluído com falhas"
+    except Exception as e:
+        st["phase"] = "parou com erro"
+        st["errors"].append(f"{type(e).__name__}: {str(e)[:200]}")
+        traceback.print_exc()
+    finally:
+        st["running"] = False
+        print(f"[v208] fotos: {st['phase']} copiadas={st['done']}/{st['todo']} falhas={st['failed']} "
+              f"marcadas_sem_arquivo={st['missing']} perdidas={len(st['lost'] or [])}", flush=True)
+
+
+@app.route("/admin/fotos-copia", methods=["GET", "POST"])
+@admin_required
+def admin_fotos_copia():
+    if request.method == "POST" and r2_enabled():
+        with _fotos_lock:
+            if not _fotos_st["running"]:
+                _fotos_st.update(running=True, phase="conferindo", todo=None, done=0, failed=0,
+                                 missing=None, lost=None, errors=[])
+                threading.Thread(target=_fotos_copia_run, daemon=True).start()
+        return redirect(url_for("admin_fotos_copia"))
+    total = db.session.query(func.count(RecordPhoto.id)).scalar()
+    with_key = db.session.query(func.count(RecordPhoto.id)).filter(
+        RecordPhoto.r2_key.isnot(None), RecordPhoto.r2_key != "").scalar()
+    return render_template("fotos_copia.html", st=_fotos_st, total=total, with_key=with_key, enabled=r2_enabled())
+
+
 # ===================== v143: ver fotos que ficaram no R2 (somente leitura) =====================
 @app.route("/admin/r2-record/<int:rid>")
 @admin_required
