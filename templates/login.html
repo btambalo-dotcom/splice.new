@@ -12,6 +12,11 @@
   .lg-card .form-control:focus { border-color:#22b8cf !important; box-shadow:none; }
   .lg-btn { background:#22b8cf; border:0; color:#06121a; font-weight:700; min-height:50px; border-radius:12px; }
   .lg-btn:hover { background:#3cc9dd; color:#06121a; }
+  .lg-ui { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .lg-ui input { position:absolute; opacity:0; pointer-events:none; }
+  .lg-ui label { display:flex; align-items:center; justify-content:center; min-height:46px; border:1px solid #2b3a55; border-radius:12px; color:#aeb8c8; font-weight:600; cursor:pointer; }
+  .lg-ui input:checked + label { border:2px solid #22b8cf; color:#e6ebf3; }
+  .lg-ui input:focus-visible + label { outline:3px solid #22b8cf; outline-offset:2px; }
   .lg-hint { text-align:center; color:#6f7c91 !important; font-size:.78rem; margin-top:16px; }
 </style>
 <div class="lg-wrap">
@@ -28,6 +33,13 @@
       <div class="mb-4">
         <label class="form-label" for="lg-pass">Senha</label>
         <input class="form-control" id="lg-pass" type="password" name="password" required autocomplete="current-password">
+      </div>
+      <div class="mb-4">
+        <div class="form-label">Visual do sistema</div>
+        <div class="lg-ui" role="radiogroup" aria-label="Visual do sistema">
+          <input type="radio" name="visual" id="ui-novo" value="novo" {% if ui_escolha != 'antigo' %}checked{% endif %}><label for="ui-novo">Novo</label>
+          <input type="radio" name="visual" id="ui-antigo" value="antigo" {% if ui_escolha == 'antigo' %}checked{% endif %}><label for="ui-antigo">Antigo</label>
+        </div>
       </div>
       <button class="btn lg-btn w-100" type="submit">Entrar</button>
     </form>

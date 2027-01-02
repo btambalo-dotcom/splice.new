@@ -233,11 +233,14 @@
               {% endif %}
             </td>
             <td class="text-end">
-              {% set can_edit = current_user.is_admin %}
+              {% set is_hora = r.is_hour_record|default(false) %}
+              {% set can_edit = current_user.is_admin and not is_hora %}
               {% if can_edit %}
               <a href="{{ url_for('record_edit', rid=r.id) }}" class="btn btn-sm btn-outline-primary me-1">Editar</a>
               {% endif %}
-              {% if (not current_user.is_company_owner) or current_user.is_admin %}
+              {% if is_hora %}{% if current_user.is_admin %}
+              <a href="#" data-post="{{ url_for('hour_delete', hid=r.id) }}" class="btn btn-sm btn-outline-danger" data-confirm="Excluir este lançamento de horas?">✕</a>
+              {% endif %}{% elif (not current_user.is_company_owner) or current_user.is_admin %}
               <a href="#" data-post="{{ url_for('record_delete', rid=r.id) }}" class="btn btn-sm btn-outline-danger" data-confirm="Excluir este registro?">✕</a>
               {% endif %}
             </td>

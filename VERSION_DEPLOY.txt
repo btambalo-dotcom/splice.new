@@ -1,3 +1,4 @@
+v209 - Visual novo opcional (escolha no login, tema claro/escuro), visual antigo mantido; corrige excluir linha de HORAS que apagava caixa
 v208 - Copia conferida das fotos do banco para o Cloudflare (Configuracoes > Sistema); nao apaga nada
 v207 - Seguranca: senhas criptografadas, limite de tentativas, precos/invoice so admin, fotos e mapas so com acesso; corrige tabelas de splicer, zoom na CAN e invoice repetida
 v206 - FDH_06: apaga 10 lancamentos de 21/12 e mapa repetido (WIRED 3); Foto Auto separa por splitter + local e nao troca OTE por CAN

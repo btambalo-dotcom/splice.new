@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+{% block title %}Produção · SPLICER{% endblock %}
+{% block content %}
+{% set adm = current_user.is_admin %}
+{% set dono = current_user.is_company_owner and not adm %}
+{% set base = dict(company=company_filter, map=map_filter, start=start, end=end) %}
+{% set comsp = dict(company=company_filter, splicer=splicer_filter, map=map_filter, start=start, end=end) %}
+{% set extra = (1 if splicer_filter and adm else 0) + (1 if start or end else 0) %}
+{% macro dinheiro(v) %}${{ '{:,.2f}'.format(v or 0) }}{% endmacro %}
+{% macro codigos(r) %}{% if r.billing_codes_json %}{{ (r.billing_codes_json | from_json) | select | join(', ') }}{% endif %}{% endmacro %}
+{% macro nome(r) %}{% if r.is_hour_record|default(false) %}{{ r.device }}{% else %}{{ r.device or ('ID ' ~ r.id) }}{% endif %}{% endmacro %}
+{% macro acoes(r) %}
+  {% set hora = r.is_hour_record|default(false) %}
+  {% if not hora or adm %}
+  <div class="dropdown">
+    <button type="button" class="pr-mais" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="Opções de {{ r.device }}"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><circle cx="4" cy="10" r="1.8"/><circle cx="10" cy="10" r="1.8"/><circle cx="16" cy="10" r="1.8"/></svg></button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      {% if hora %}
+      <li><a class="dropdown-item text-danger" href="#" data-post="{{ url_for('hour_delete', hid=r.id) }}" data-confirm="Excluir este lançamento de horas?">Excluir horas</a></li>
+      {% else %}
+      <li><a class="dropdown-item" href="{{ url_for('record_view', rid=r.id) }}">Abrir caixa</a></li>
+      {% if r.photos %}<li><button type="button" class="dropdown-item js-fotos" data-fotos="{{ r.photos|sort(attribute='created_at')|map(attribute='id')|join(',') }}" data-nome="{{ r.device }}" data-zip="{{ url_for('record_photos_zip', rid=r.id) }}">Ver fotos ({{ r.photos|length }})</button></li>{% endif %}
+      {% if adm %}<li><a class="dropdown-item" href="{{ url_for('record_edit', rid=r.id) }}">Editar</a></li>{% endif %}
+      {% if not dono %}<li><a class="dropdown-item text-danger" href="#" data-post="{{ url_for('record_delete', rid=r.id) }}" data-confirm="Excluir {{ r.device }}?">Excluir</a></li>{% endif %}
+      {% endif %}
+    </ul>
+  </div>
+  {% endif %}
+{% endmacro %}
+
+<header class="pr-topo">
+  <div>
+    <h1>Produção</h1>
+    <p><strong>{{ '{:,}'.format(total_rows) }}</strong> registros{% if can_view_values %}, <strong>{{ dinheiro(total_amount) }}</strong> {{ 'no filtro' if company_filter or map_filter or device_filter or start or end or (splicer_filter and adm) else 'no total' }}{% endif %}</p>
+  </div>
+  <div class="pr-botoes">
+    <div class="dropdown">
+      <button type="button" class="btn nv-sec dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Exportar</button>
+      <div class="dropdown-menu">
+        {% if device_filter %}<div class="pr-nota">A busca por caixa vale só para PDF e fotos. Os outros arquivos saem com todas as caixas dos demais filtros.</div>{% endif %}
+        {% if not hide_splicer %}<a class="dropdown-item" href="{{ url_for('export_pdf', device=device_filter, **comsp) }}">PDF com valores</a>{% endif %}
+        {% if adm or hide_splicer %}<a class="dropdown-item" href="{{ url_for('export_pdf', device=device_filter, no_values=1, **(base if hide_splicer else comsp)) }}">PDF sem valores</a>{% endif %}
+        <a class="dropdown-item" href="{{ url_for('export_excel', **comsp) }}">Excel</a>
+        {% if adm %}
+        <a class="dropdown-item" href="{{ url_for('export_summit_report', **base) }}">Summit</a>
+        <button type="button" class="dropdown-item" id="btn-production-report" data-company="{{ company_filter }}" data-map="{{ map_filter }}" data-start="{{ start }}" data-end="{{ end }}">Relatório de produção</button>
+        {% endif %}
+        <a class="dropdown-item" href="{{ url_for('photos_filtered_zip', device=device_filter, **comsp) }}">Fotos do filtro (.zip)</a>
+      </div>
+    </div>
+    {% if adm %}
+    <form method="post" onsubmit="this.querySelector('button').disabled=true" action="{{ url_for('export_invoice', **comsp) }}"><button class="btn nv-sec" type="submit">Gerar invoice</button></form>
+    {% endif %}
+    {% if not dono %}<a class="btn btn-primary pr-lancar" href="{{ url_for('entry') }}">Lançar</a>{% endif %}
+  </div>
+</header>
+
+<form method="get" class="pr-filtros" id="prFiltros">
+  <input type="search" name="device" value="{{ device_filter }}" class="form-control pr-busca" aria-label="Buscar caixa" placeholder="Buscar caixa">
+  <button type="button" class="btn nv-sec pr-abre" data-bs-toggle="collapse" data-bs-target="#prTodos" aria-expanded="false" aria-controls="prTodos">Filtros</button>
+  <div class="pr-linha collapse" id="prTodos">
+    {% if adm %}
+    <select name="company" class="form-select" aria-label="Empresa"><option value="">Todas as empresas</option>{% for c in companies %}<option {% if company_filter == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+    {% endif %}
+    <select name="map" class="form-select" aria-label="Mapa"><option value="">Todos os mapas</option>{% for m in map_options %}<option {% if map_filter == m %}selected{% endif %}>{{ m }}</option>{% endfor %}</select>
+    <select class="form-select" id="prPeriodo" aria-label="Período">
+      <option value="">Todo o período</option><option value="sem">Esta semana</option><option value="sem1">Semana passada</option><option value="mes">Este mês</option><option value="mes1">Mês passado</option><option value="datas">Escolher datas</option>
+    </select>
+    {% if adm %}
+    <select name="splicer" class="form-select" aria-label="Splicer"><option value="">Todos os splicers</option>{% for s in splicers %}<option {% if splicer_filter == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    {% endif %}
+    <div class="pr-datas" id="prDatas" hidden>
+      <label>De <input type="date" name="start" value="{{ start }}" class="form-control"></label>
+      <label>Até <input type="date" name="end" value="{{ end }}" class="form-control"></label>
+      <button class="btn nv-sec" type="submit">Aplicar</button>
+    </div>
+    {% if company_filter and adm or map_filter or device_filter or start or end or (splicer_filter and adm) %}<a class="pr-limpar" href="{{ url_for('index') }}">Limpar filtros</a>{% endif %}
+  </div>
+</form>
+
+{% if not records %}
+<div class="card pr-vazio"><p>Nenhum registro com esses filtros.</p><a href="{{ url_for('index') }}">Mostrar todos</a></div>
+{% else %}
+<div class="card pr-tabela">
+  <table>
+    <thead><tr><th>Data</th><th>Caixa</th><th>Empresa</th>{% if not hide_splicer %}<th>Splicer</th>{% endif %}<th class="n">Fusões</th>{% if adm %}<th>Código</th>{% endif %}{% if can_view_values %}<th class="n">Valor</th>{% endif %}<th class="n">Fotos</th><th><span class="visually-hidden">Opções</span></th></tr></thead>
+    <tbody>
+    {% for r in records %}{% set hora = r.is_hour_record|default(false) %}
+      <tr>
+        <td class="nq">{{ r.created_date.strftime('%m/%d/%y') if r.created_date else '' }}</td>
+        <td>{% if hora %}<strong>{{ nome(r) }}</strong>{% else %}<a class="pr-nome" href="{{ url_for('record_view', rid=r.id) }}">{{ nome(r) }}</a>{% endif %}<div class="pr-sub">{{ [r.type, r.map_role, r.map]|select|join(', ') }}</div></td>
+        <td>{{ r.company or '' }}</td>
+        {% if not hide_splicer %}<td>{{ r.splicer or '' }}</td>{% endif %}
+        <td class="n">{% if r.ribbon_count %}{{ r.ribbon_count }} fita{{ 's' if r.ribbon_count != 1 }}{% elif r.splices is not none %}{{ r.splices }}{% endif %}</td>
+        {% if adm %}<td>{{ codigos(r) }}</td>{% endif %}
+        {% if can_view_values %}<td class="n" title="Fusões {{ dinheiro(r.price_splices_usd) }}, caixa {{ dinheiro(r.price_device_usd) }}"><strong>{{ dinheiro(r.total_usd) }}</strong></td>{% endif %}
+        <td class="n">{% if r.photos %}<button type="button" class="pr-fotos js-fotos" data-fotos="{{ r.photos|sort(attribute='created_at')|map(attribute='id')|join(',') }}" data-nome="{{ r.device }}" data-zip="{{ url_for('record_photos_zip', rid=r.id) }}" aria-label="Ver {{ r.photos|length }} fotos de {{ r.device }}">{{ r.photos|length }}</button>{% endif %}</td>
+        <td class="n">{{ acoes(r) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="pr-lista">
+  {% set dias = ['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'] %}
+  {% set ns = namespace(d='-') %}
+  {% for r in records %}{% set hora = r.is_hour_record|default(false) %}
+    {% set d = r.created_date.date()|string if r.created_date else '' %}
+    {% if d != ns.d %}{% set ns.d = d %}<h2>{% if d %}{{ dias[r.created_date.weekday()] }}, {{ r.created_date.strftime('%m/%d/%y') }}{% else %}Sem data{% endif %}</h2>{% endif %}
+    <div class="pr-item">
+      {% if hora %}<div class="pr-abrir">{% else %}<a class="pr-abrir" href="{{ url_for('record_view', rid=r.id) }}">{% endif %}
+        <span><b>{{ nome(r) }}</b><small>{{ [r.type, r.map]|select|join(', ') }}</small></span>
+        {% if can_view_values %}<strong>{{ dinheiro(r.total_usd) }}</strong>{% endif %}
+      {% if hora %}</div>{% else %}</a>{% endif %}
+      {{ acoes(r) }}
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if total_pages > 1 %}
+{% set qargs = request.args.to_dict() %}
+<nav class="pr-pag" aria-label="Páginas">
+  <span>Mostrando {{ page_first }} a {{ page_last }} de {{ '{:,}'.format(total_rows) }}</span>
+  <span>
+  {% if page > 1 %}{% set _ = qargs.update({'page': page - 1}) %}<a class="btn nv-sec" href="{{ url_for('index', **qargs) }}">Anterior</a>{% endif %}
+  {% if page < total_pages %}{% set _ = qargs.update({'page': page + 1}) %}<a class="btn nv-sec" href="{{ url_for('index', **qargs) }}">Próxima</a>{% endif %}
+  </span>
+</nav>
+{% endif %}
+
+<div class="modal fade" id="fotosModal" tabindex="-1" aria-labelledby="fotosT" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="fotosT"></h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+    <div class="modal-body"><div class="pr-grade" id="fotosG"></div></div>
+    <div class="modal-footer"><a class="btn nv-sec" id="fotosZ" href="#">Baixar todas (.zip)</a></div>
+  </div></div>
+</div>
+{% if adm %}
+<div class="modal fade" id="relModal" tabindex="-1" aria-labelledby="relT" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title fs-5" id="relT">Relatório de produção</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+    <div class="modal-body"><p id="relS"></p><pre id="relX"></pre></div>
+    <div class="modal-footer"><button type="button" class="btn nv-sec" id="relC">Copiar</button></div>
+  </div></div>
+</div>
+{% endif %}
+<script>
+(function () {
+  const f = document.getElementById('prFiltros'), per = document.getElementById('prPeriodo'), dts = document.getElementById('prDatas');
+  const ini = f.elements.start, fim = f.elements.end;
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function faixa(k) {
+    const h = new Date(), y = h.getFullYear(), m = h.getMonth(), dom = new Date(y, m, h.getDate() - h.getDay());
+    if (k === 'sem') return [dom, new Date(y, m, h.getDate() - h.getDay() + 6)];
+    if (k === 'sem1') return [new Date(y, m, h.getDate() - h.getDay() - 7), new Date(y, m, h.getDate() - h.getDay() - 1)];
+    if (k === 'mes') return [new Date(y, m, 1), new Date(y, m + 1, 0)];
+    if (k === 'mes1') return [new Date(y, m - 1, 1), new Date(y, m, 0)];
+    return null;
+  }
+  if (ini.value || fim.value) {
+    per.value = ['sem', 'sem1', 'mes', 'mes1'].find((k) => { const r = faixa(k); return iso(r[0]) === ini.value && iso(r[1]) === fim.value; }) || 'datas';
+    dts.hidden = per.value !== 'datas';
+  }
+  f.addEventListener('submit', () => { [...f.elements].forEach((e) => { if (e.name && !e.value) e.disabled = true; }); });
+  f.addEventListener('change', (e) => {
+    if (e.target === per) {
+      if (per.value === 'datas') { dts.hidden = false; ini.focus(); return; }
+      const r = faixa(per.value); ini.value = r ? iso(r[0]) : ''; fim.value = r ? iso(r[1]) : '';
+      f.requestSubmit();
+    } else if (e.target.tagName === 'SELECT') f.requestSubmit();
+  });
+  window.addEventListener('pageshow', () => { [...f.elements].forEach((e) => { e.disabled = false; }); });
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('.js-fotos');
+    if (b) {
+      document.getElementById('fotosT').textContent = 'Fotos de ' + b.dataset.nome;
+      document.getElementById('fotosZ').href = b.dataset.zip;
+      document.getElementById('fotosG').innerHTML = b.dataset.fotos.split(',').map((i, n) => '<a href="/photo/' + Number(i) + '" target="_blank" rel="noopener"><img loading="lazy" src="/photo/' + Number(i) + '?size=thumb" alt="Foto ' + (n + 1) + '"></a>').join('');
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('fotosModal')).show();
+    }
+    const r = e.target.closest('#btn-production-report');
+    if (r) {
+      const s = document.getElementById('relS'), x = document.getElementById('relX');
+      x.textContent = ''; s.textContent = r.dataset.company ? 'Gerando o relatório. Pode levar alguns segundos.' : 'Escolha uma empresa no filtro antes de gerar o relatório.';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('relModal')).show();
+      if (!r.dataset.company) return;
+      try {
+        const q = await fetch('/export/production-report-v2', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ company: r.dataset.company, date_from: r.dataset.start, date_to: r.dataset.end, splice_map: [], records: [] }) });
+        const d = await q.json();
+        s.textContent = d.ok ? d.subject : (d.error || 'O relatório não foi gerado. Tente de novo.'); x.textContent = d.ok ? d.report : '';
+      } catch (err) { s.textContent = 'Sem conexão com o servidor. Tente de novo.'; }
+    }
+    if (e.target.closest('#relC')) navigator.clipboard.writeText(document.getElementById('relX').textContent).then(() => { e.target.textContent = 'Copiado'; setTimeout(() => { e.target.textContent = 'Copiar'; }, 2000); });
+  });
+})();
+</script>
+{% endblock %}

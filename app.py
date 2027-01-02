@@ -1782,6 +1782,94 @@ with app.app_context():
     except Exception:
         pass
 
+# --------- v209: visual novo / antigo (escolha por aparelho, em cookie) ---------
+def _ui_novo() -> bool:
+    return request.cookies.get("visual") == "novo"
+
+
+@app.context_processor
+def _inject_visual():
+    return {"ui_novo": _ui_novo(), "ui_escolha": request.cookies.get("visual") or "novo",
+            "ui_tema": "dark" if request.cookies.get("tema") == "escuro" else "light"}
+
+
+def _com_visual(resp, qual):
+    resp.set_cookie("visual", "antigo" if qual == "antigo" else "novo", max_age=31536000, samesite="Lax",
+                    httponly=True, secure=bool(os.environ.get("RENDER")))
+    return resp
+
+
+@app.route("/visual/<qual>")
+@login_required
+def escolher_visual(qual):
+    """Troca o visual só neste aparelho. Não altera nada no banco."""
+    if qual not in ("novo", "antigo"):
+        abort(404)
+    ref = urllib.parse.urlsplit(request.referrer or "")
+    dest = None
+    if ref.netloc == request.host:
+        dest = _safe_next(ref.path + (("?" + ref.query) if ref.query else ""))
+    return _com_visual(redirect(dest or url_for("index")), qual)
+
+
+_UI_TXT = {c: v for v, cs in {
+    "--ink": "fff ffffff e0e0e0 ddd ccc bbb aab e6ebf3 dfe6f0",
+    "--muted": "888 777 666 555 444 333 aaa 6b7280 6c757d 8b97ab aeb8c8 6f7c91",
+    "--ok": "20c997 10b981 4ade80 22c55e", "--warn": "ffc107 fbbf24 f59e0b fb923c ffb74d",
+    "--accent": "a78bfa 8b5cf6 60a5fa 4f8ef7 22b8cf 0dcaf0 7dd3fc 00d4ff c39bd3",
+    "--bad": "ef4444 fca5a5 e05c6b"}.items() for c in cs.split()}
+_UI_BG = {c: v for v, cs in {
+    "--card": "1e1e2e 111a2b 0f1726 0e1626 0b1220", "--field": "12121c 0d0d18 0a0a18 0b1322 1a1a1a",
+    "--hover": "2a2a3e 17223a 122037 132035 1c2638 1a1a0a 2a1840",
+    "--primary": "8b5cf6 7c3aed 00d4ff 00b8e0 22b8cf 3cc9dd 4f8ef7 2563eb 1d4ed8 1a4fa0"}.items() for c in cs.split()}
+_UI_LINE = "2a2a3e 1e1e2e 1f2a3d 3a3a4e 2b3a55 172136 1a1a2e 444 555".split()
+_UI_DECL = re.compile(r"(--[\w-]+|[a-z-]+)(\s*:\s*)([^;{}\"]*)")
+_UI_HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+_UI_EMOJI = re.compile(r"(<(?:button|a|h[1-6]|label|option|summary)\b[^>]*>\s*(?:<b>\s*)?)[\u2190-\u21ff\u2300-\u27bf\u2b00-\u2bff\U0001F000-\U0001FAFF\ufe0f\u200d]+\s*(?=[\w(À-ÿ])")
+
+
+def _ui_bloco(css: str) -> str:
+    """Troca as cores escuras fixas de um bloco de CSS pelas variáveis do visual novo."""
+    bgs = [h.lower() for m in _UI_DECL.finditer(css) if m[1].startswith("background") for h in _UI_HEX.findall(m[3])]
+    cheio = [h for h in bgs if h not in _UI_BG]
+    prim = any(_UI_BG.get(h) == "--primary" for h in bgs)
+
+    def decl(m):
+        prop, sep, val = m[1], m[2], m[3]
+        fundo = prop.startswith("background") or (prop.startswith("--") and prop.endswith(("-bg", "-card")))
+        borda = prop.startswith(("border", "outline")) or (prop.startswith("--") and ("border" in prop or prop.endswith("-line")))
+        texto = prop == "color" or (prop.startswith("--") and prop.endswith(("-color", "-muted", "-accent")) and not borda)
+
+        def cor(h):
+            k = h[1].lower()
+            if fundo:
+                v = _UI_BG.get(k)
+            elif borda:
+                v = "--line" if k in _UI_LINE else ("--accent" if _UI_TXT.get(k) == "--accent" else None)
+            elif texto:
+                v = "--on-primary" if prim else (None if cheio else _UI_TXT.get(k))
+            else:
+                v = None
+            return f"var({v})" if v else h[0]
+        return prop + sep + _UI_HEX.sub(cor, val)
+    return _UI_DECL.sub(decl, css)
+
+
+@app.template_filter("visual_novo")
+def _visual_novo(html):
+    from markupsafe import Markup
+    out = []
+    for i, parte in enumerate(re.split(r"(<script\b.*?</script>)", str(html), flags=re.S | re.I)):
+        if i % 2 == 0:
+            parte = re.sub(r"(<style\b[^>]*>)(.*?)(</style>)",
+                           lambda m: m[1] + re.sub(r"\{([^{}]*)\}", lambda b: "{" + _ui_bloco(b[1]) + "}", m[2]) + m[3],
+                           parte, flags=re.S | re.I)
+            parte = re.sub(r'(\sstyle=")([^"]*)(")', lambda m: m[1] + _ui_bloco(m[2]) + m[3], parte)
+            parte = _UI_EMOJI.sub(r"\1", parte)
+        out.append(parte)
+    return Markup("".join(out))
+
+
 # --------- Login ---------
 # v207 — limite de tentativas (memória: o Render roda 1 processo só)
 _LOGIN_WINDOW = 15 * 60
@@ -1839,7 +1927,8 @@ def login():
                 db.session.rollback()
             _audit("Entrou", user=user)
             flash("Login realizado com sucesso.", "success")
-            return redirect(_safe_next(request.args.get("next")) or url_for("index"))
+            resp = redirect(_safe_next(request.args.get("next")) or url_for("index"))
+            return _com_visual(resp, request.form["visual"]) if request.form.get("visual") in ("novo", "antigo") else resp
 
         _login_failed(username)
         flash("Usuário ou senha inválidos.", "danger")
@@ -2929,7 +3018,7 @@ def _cons_allowed_map_ids(user=None):
 
 
 _CONSTRUCAO_ALLOWED_ENDPOINTS = {
-    "my_maps", "map_view", "api_map_records", "logout", "login", "static",
+    "my_maps", "map_view", "api_map_records", "logout", "login", "static", "escolher_visual",
     "pwa_service_worker", "pwa_manifest", "pwa_apple_icon", "pwa_favicon",
     "api_map_cables", "api_cable_status", "api_cable_add", "api_cable_status_bulk",
 }
@@ -3138,8 +3227,17 @@ def index():
             editable_maps = [m.name for m in getattr(current_user, "maps_with_access", [])]
         except Exception:
             editable_maps = []
+    map_options = []
+    if _ui_novo():
+        mq = db.session.query(Record.map).distinct().filter(Record.map.isnot(None), Record.map != "")
+        if enforced_splicer:
+            mq = mq.filter(Record.splicer == enforced_splicer)
+        if company_filter:
+            mq = mq.filter(Record.company == company_filter)
+        map_options = sorted({m for (m,) in mq.all()} | ({map_filter} if map_filter else set()))
     return render_template(
-        "index.html",
+        "index_novo.html" if _ui_novo() else "index.html",
+        map_options=map_options,
         records=records,
         total_rows=total_rows,
         total_amount=total_amount,
@@ -3194,9 +3292,9 @@ def build_filtered_record_query_from_request():
     if company_filter:
         query = query.filter(Record.company == company_filter)
     if map_filter:
-        query = query.filter(Record.map == map_filter)
+        query = query.filter(Record.map.ilike(f"%{map_filter}%"))      # v209: igual à tela
     if device_filter:
-        query = query.filter(Record.device == device_filter)
+        query = query.filter(Record.device.ilike(f"%{device_filter}%"))
 
     # Filtro de splicer (somente admin ou dono de empresa)
     if splicer_filter and (is_admin or is_owner) and not _hide_people():
@@ -11468,7 +11566,7 @@ def _is_montador_only(user=None) -> bool:
 
 # Telas que o Montador pode abrir. Qualquer outra rota é bloqueada.
 _MONTADOR_ALLOWED_ENDPOINTS = {
-    "montador_home", "logout", "login", "static",
+    "montador_home", "logout", "login", "static", "escolher_visual",
     "pwa_service_worker", "pwa_manifest", "pwa_apple_icon", "pwa_favicon",
 }
 
